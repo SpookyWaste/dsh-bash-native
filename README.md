@@ -131,6 +131,7 @@ https://github.com/SpookyWaste/dsh-bash-native
 - **0.3.5**：更新工具链`jaq`和 `findutils` 到最新 release 。为 `du` 命令添加新补丁，优化多文件的统计速度（见下）。
 - **0.3.6**：工具链 `coreutils` 升级到 0.13.0；`tail` 首块修复已由上游合入，旧补丁退役；`du` 的 Windows 枚举补丁按上游重构重切，lock 与工具链产物同步更新。
 - **0.3.7**：引擎升级到 `rubash` 1.5.1——三笔补丁按新 pin 重切为 `151-001`–`151-003`，新增 `151-004` 让 `command -v` 的答案保留可执行文件后缀、`151-005` 让诊断重新以读者名（`bash`/`-c` 的名字操作数）打头，而不是引擎安装路径.
+- **0.3.8**：引擎升级到 `rubash` 1.5.2——两天的收尾回归波（76 个提交、48 个 GNU 差分 issue）。五笔补丁保留.
 
 | 树 | 旧（逐条目） | 补丁（枚举） |
 |---|---|---|
@@ -158,24 +159,24 @@ https://github.com/SpookyWaste/dsh-bash-native
   </thead>
   <tbody>
     <tr>
-      <td><code>151-001-cd-into-virtual-roots-with-a-real-directory</code></td>
-      <td><code>cd</code> 进 <code>/tmp</code> 这类<b>背后有真实目录</b>的虚拟根时，把<b>会话 cwd</b> 也一起移动(1.5.1 里 cwd 是会话状态，不再是进程 cwd）：原来只改 <code>PWD</code> 就返回，于是 <code>pwd</code> 报新目录、相对操作数与子进程却还在旧目录。<code>PWD</code>、<code>pwd -P</code>、<code>DIRSTACK</code> 仍然显示 <code>/tmp</code>；<code>/usr</code>、<code>/etc</code>、<code>/bin</code> 没有目录可去，<code>/</code> 没有唯一目标，这四个名字保持只改逻辑状态。</td>
+      <td><code>152-001-cd-into-virtual-roots-with-a-real-directory</code></td>
+      <td><code>cd</code> 进 <code>/tmp</code> 这类<b>背后有真实目录</b>的虚拟根时，把<b>会话 cwd</b> 也一起移动(1.5.2 里 cwd 是会话状态，不再是进程 cwd）：原来只改 <code>PWD</code> 就返回，于是 <code>pwd</code> 报新目录、相对操作数与子进程却还在旧目录。<code>PWD</code>、<code>pwd -P</code>、<code>DIRSTACK</code> 仍然显示 <code>/tmp</code>；<code>/usr</code>、<code>/etc</code>、<code>/bin</code> 没有目录可去，<code>/</code> 没有唯一目标，这四个名字保持只改逻辑状态。</td>
     </tr>
     <tr>
-      <td><code>151-002-default-a-unset-locale-family-to-utf-8-on-windows</code></td>
-      <td>没设 <code>LC_ALL</code>/<code>LC_CTYPE</code>/<code>LANG</code> 时，Windows 上默认按 UTF-8 字符语义：<code>${#中文}</code> 是 2、<code>[[:alpha:]]</code> 认 CJK、<code>${v:0:2}</code> 切两个字符。1.5.1 把空的 locale 族解释成 C locale（按字节），这条把它改回 1.4.3 的默认；显式写 <code>LC_ALL=C</code> 仍然按字节。</td>
+      <td><code>152-002-default-a-unset-locale-family-to-utf-8-on-windows</code></td>
+      <td>没设 <code>LC_ALL</code>/<code>LC_CTYPE</code>/<code>LANG</code> 时，Windows 上默认按 UTF-8 字符语义：<code>${#中文}</code> 是 2、<code>[[:alpha:]]</code> 认 CJK、<code>${v:0:2}</code> 切两个字符。1.5.2 把空的 locale 族解释成 C locale（按字节），这条把它改回 1.4.3 的默认；显式写 <code>LC_ALL=C</code> 仍然按字节。</td>
     </tr>
     <tr>
-      <td><code>151-003-identity-tools-answer-without-a-path-program</code></td>
-      <td><code>PATH</code> 上没有 <code>uname</code>/<code>arch</code> 程序时仍由引擎作答（MSYS 人设）：1.5.1 的进程内仿真要先解析到程序，否则让位给一次必然失败的 spawn。可解析的一侧不变——<code>PATH</code> 上的同名脚本仍然会运行。</td>
+      <td><code>152-003-identity-tools-answer-without-a-path-program</code></td>
+      <td><code>PATH</code> 上没有 <code>uname</code>/<code>arch</code> 程序时仍由引擎作答（MSYS 人设）：1.5.2 的进程内仿真要先解析到程序，否则让位给一次必然失败的 spawn。可解析的一侧不变——<code>PATH</code> 上的同名脚本仍然会运行。</td>
     </tr>
     <tr>
-      <td><code>151-004-command-lookup-names-the-real-file</code></td>
-      <td><code>command -v</code>/<code>type -P</code> 的答案保留真实文件名：1.5.1 为模仿 Git Bash 的显示会剪掉探测到的 <code>.exe</code>，但本部署的 <code>PATH</code> 上只有 <code>&lt;name&gt;.exe</code>，剪出来的路径不是文件，<code>cp "$(command -v grep)" x</code> 这类惯用式会失败。</td>
+      <td><code>152-004-command-lookup-names-the-real-file</code></td>
+      <td><code>command -v</code>/<code>type -P</code> 的答案保留真实文件名：1.5.2 为模仿 Git Bash 的显示会剪掉探测到的 <code>.exe</code>，但本部署的 <code>PATH</code> 上只有 <code>&lt;name&gt;.exe</code>，剪出来的路径不是文件，<code>cp "$(command -v grep)" x</code> 这类惯用式会失败。</td>
     </tr>
     <tr>
-      <td><code>151-005-diagnostics-name-the-reader-not-the-install-path</code></td>
-      <td>诊断前缀用<b>读者名</b>：1.5.1 先查 <code>$0</code>，而本插件按绝对路径启动引擎，于是每条失败命令都以安装路径开头；这一笔让 <code>-c</code> 写进 <code>__RUBASH_SCRIPT_NAME</code> 的读者名（显式名字操作数或 <code>bash</code>）重新优先，回到 <code>bash: line 1:</code>。</td>
+      <td><code>152-005-diagnostics-name-the-reader-not-the-install-path</code></td>
+      <td>诊断前缀用<b>读者名</b>：1.5.2 先查 <code>$0</code>，而本插件按绝对路径启动引擎，于是每条失败命令都以安装路径开头；这一笔让 <code>-c</code> 写进 <code>__RUBASH_SCRIPT_NAME</code> 的读者名（显式名字操作数或 <code>bash</code>）重新优先，回到 <code>bash: line 1:</code>。</td>
     </tr>
   </tbody>
 </table>

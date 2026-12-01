@@ -284,7 +284,7 @@ try {
   }
   // One implementation, two ways in: `rm` is the packaged toolchain's program (the engine bundles none), so a
   // direct call and one a child process execs by name (`xargs`) have to reach the same file. The engine names
-  // that file on the describe faces: v1.5.1 answers `command -V rm` as `rm is <path>` where v1.5.0 disclosed
+  // that file on the describe faces: v1.5.2 answers `command -V rm` as `rm is <path>` where v1.5.0 disclosed
   // `rm is a shell emulation of <path>` — both shapes name the packaged toolchain, which is what is pinned
   // here (the sentence changed upstream, the file did not).
   const rmDigest = basename(dirname(toolchainDir));

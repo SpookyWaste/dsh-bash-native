@@ -22,6 +22,11 @@
 //                                                  plugin's own default is derived from the toolchain
 //   DSH_BASH_NATIVE_COMPAT_FULL=1                  print the distance to all-green (a diagnostic, not a gate)
 //
+// Temp: `TMP`/`TEMP`/`TMPDIR` must name a directory the engine can write. `/tmp`, `mktemp` and the
+// `/dev/std*` cases all write through the temp root, so an unwritable one reports as engine failures
+// (permission denied, or `mktemp` retreating to `command not found`). `npm test` redirects the three to
+// `.tmp-run`; a direct run should point them at a writable directory too.
+//
 // Skipped unless an engine is available: `DSH_BASH_NATIVE_ENGINE`, or a `brush` on PATH.
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
