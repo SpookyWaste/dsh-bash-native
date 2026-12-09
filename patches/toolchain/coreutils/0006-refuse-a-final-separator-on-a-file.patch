@@ -1,0 +1,53 @@
+diff --git a/src/uu/rm/src/rm.rs b/src/uu/rm/src/rm.rs
+index cda217f..3cec671 100644
+--- a/src/uu/rm/src/rm.rs
++++ b/src/uu/rm/src/rm.rs
+@@ -549,6 +549,28 @@ fn count_files_in_directory(p: &Path) -> u64 {
+     1 + entries_count
+ }
+ 
++/// What sits behind an operand whose text ends with a path separator, if anything.
++///
++/// `None` covers the two cases the caller has to leave alone: no trailing separator at all, and a
++/// stripped path that does not exist (the per-operand path below then reports GNU's own "No such file
++/// or directory"). `Some(true)` means the stripped path is a directory, so the operand is an ordinary
++/// target; `Some(false)` means the separator names something that cannot be a directory.
++#[cfg(windows)]
++fn trailing_separator_target(path: &Path) -> Option<bool> {
++    let text = path.to_string_lossy();
++    let trimmed = text.trim_end_matches(['/', '\\']);
++    if trimmed.len() == text.len() {
++        return None;
++    }
++    // A bare root spelling (`/`, `C:/`) names a directory trivially; leave it to the normal path.
++    if trimmed.is_empty() || trimmed.ends_with(':') {
++        return Some(true);
++    }
++    fs::metadata(Path::new(trimmed))
++        .ok()
++        .map(|metadata| metadata.is_dir())
++}
++
+ /// Remove (or unlink) the given files
+ ///
+ /// Returns true if it has encountered an error.
+@@ -565,6 +587,19 @@ pub fn remove(files: &[&OsStr], options: &Options) -> bool {
+     for filename in files {
+         let file = Path::new(filename);
+ 
++        // dsh-bash-native patch: POSIX gives the "a trailing separator names a directory" rule to the
++        // kernel — `unlink("file/")` fails with ENOTDIR and `rm` reports it. Windows has no such
++        // failure: whether a volume rejects the separator at all is a property of the volume, so one
++        // volume reports a regular file behind `file/` and lets `rm -r file/` delete it while another
++        // answers "No such file or directory". Apply the rule here so the command behaves the same
++        // way on every volume, with GNU's wording.
++        #[cfg(windows)]
++        if trailing_separator_target(file) == Some(false) {
++            show_error!("cannot remove {}: Not a directory", file.quote());
++            had_err = true;
++            continue;
++        }
++
+         // Check if the path (potentially with trailing slash) resolves to root
+         // This needs to happen before symlink_metadata to catch cases like "rootlink/"
+         // where rootlink is a symlink to root.

@@ -28,8 +28,8 @@
     },
     {
       "file": "coreutils.exe",
-      "sha256": "49aec20a6f7920b2e6363423c6fdec1be4225dca76add996028a4c263a51c495",
-      "bytes": 11334144,
+      "sha256": "7b166824277c2162334b516b80cf42f42c50173ba8b6d6c18fdd797c6046c070",
+      "bytes": 11334656,
       "component": "coreutils",
       "version": "0.13.0",
       "license": "MIT",
