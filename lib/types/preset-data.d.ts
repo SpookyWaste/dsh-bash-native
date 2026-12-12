@@ -24,7 +24,7 @@
  * @module dsh-bash-native/preset-data
  */
 /** The preset ids this bundle registers. Sessions pin an id, so these values are a compatibility surface. */
-export declare const PRESET_IDS: readonly ['bash-native', 'bash-native-minimal'];
+export declare const PRESET_IDS: readonly ['bash-native', 'bash-native-minimal', 'bash-native-ptc'];
 /** One of the ids in `PRESET_IDS`. */
 export type PresetId = (typeof PRESET_IDS)[number];
 /** One row of a composition, in the shape the Loader's own entry list accepts. */
@@ -49,12 +49,14 @@ export interface PresetDefinition {
     readonly order: number;
     readonly plugins: readonly PresetRow[];
 }
+/** One of the preset bodies the installed harness ships in `dsh-web-app/presets`. */
+type ShippedPresetFile = 'standard' | 'minimal' | 'ptc';
 /** One shipped composition this bundle follows. */
 export interface PresetSource {
     /** The shipped preset file to read, without its `.patch.yml` suffix. */
-    readonly file: 'standard' | 'minimal';
+    readonly file: ShippedPresetFile;
     /** The preset id that file declares, which the read composition is checked against. */
-    readonly upstreamId: 'standard' | 'minimal';
+    readonly upstreamId: ShippedPresetFile;
     /** The shell rows it carries, by id, wherever they sit; this bundle mounts its realm group in their place. */
     readonly replaced: readonly string[];
 }
@@ -85,3 +87,4 @@ export declare const SHELL_GROUP_IDS: Readonly<Record<PresetId, string>>;
  * @throws when the shipped composition no longer carries the shell surface this bundle replaces.
  */
 export declare function composePreset(id: PresetId, shipped: ShippedPreset): PresetDefinition;
+export {};

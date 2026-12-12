@@ -1,5 +1,5 @@
 /**
- * The registration entry: it contributes this bundle's two agent presets to the harness's registry.
+ * The registration entry: it contributes this bundle's agent presets to the harness's registry.
  *
  * A bundle patch cannot carry a preset body any more. A preset row's modules are resolved against the
  * base of the Loader entry that declares the row, so rows declared by this bundle's patch resolve from
@@ -10,7 +10,7 @@
  * audit on every row at once.
  *
  * The composition itself is not this bundle's copy of a preset: `./preset-source.ts` reads the shipped
- * `standard`/`minimal` preset of the installation the registry lives in, and `./preset-data.ts` replaces
+ * `standard`/`minimal`/`ptc` preset of the installation the registry lives in, and `./preset-data.ts` replaces
  * only its shell surface. That is what makes a released package equal to the preset its host ships —
  * every other row, and every platform branch the shipped file carries, arrives from that file — instead
  * of a mirror that has to be re-cut for every upstream release.

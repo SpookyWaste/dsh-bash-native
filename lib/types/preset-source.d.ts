@@ -1,7 +1,7 @@
 /**
  * Locating, reading and shape-checking the shipped preset body this bundle follows.
  *
- * The two presets this bundle registers are the shipped `standard` and `minimal` compositions of the
+ * The presets this bundle registers are the shipped `standard`, `minimal` and `ptc` compositions of the
  * host's **own** harness line, with the shell surface replaced; the file read here is what makes that
  * follow the line instead of a copy taken at release time. The package that carries the file is the
  * same one that mounts the agent-preset registry whose rows these compositions are registered into, so

@@ -27,7 +27,7 @@
 import { SELF_ENTRY, jsExpr } from './entries.js'
 
 /** The preset ids this bundle registers. Sessions pin an id, so these values are a compatibility surface. */
-export const PRESET_IDS = ['bash-native', 'bash-native-minimal'] as const
+export const PRESET_IDS = ['bash-native', 'bash-native-minimal', 'bash-native-ptc'] as const
 
 /** One of the ids in `PRESET_IDS`. */
 export type PresetId = (typeof PRESET_IDS)[number]
@@ -54,12 +54,15 @@ export interface PresetDefinition {
   readonly plugins: readonly PresetRow[]
 }
 
+/** One of the preset bodies the installed harness ships in `dsh-web-app/presets`. */
+type ShippedPresetFile = 'standard' | 'minimal' | 'ptc'
+
 /** One shipped composition this bundle follows. */
 export interface PresetSource {
   /** The shipped preset file to read, without its `.patch.yml` suffix. */
-  readonly file: 'standard' | 'minimal'
+  readonly file: ShippedPresetFile
   /** The preset id that file declares, which the read composition is checked against. */
-  readonly upstreamId: 'standard' | 'minimal'
+  readonly upstreamId: ShippedPresetFile
   /** The shell rows it carries, by id, wherever they sit; this bundle mounts its realm group in their place. */
   readonly replaced: readonly string[]
 }
@@ -86,15 +89,17 @@ export const SHIPPED_SOURCES: Readonly<Record<PresetId, PresetSource>> = {
     upstreamId: 'minimal',
     replaced: ['pty', 'terminal-bash', 'persistent-bash', 'terminal-pwsh', 'persistent-pwsh'],
   },
+  'bash-native-ptc': { file: 'ptc', upstreamId: 'ptc', replaced: ['tool-bash', 'tool-pwsh'] },
 }
 
 /** The row id of the realm group this bundle mounts in place of a shipped shell surface. */
 export const SHELL_GROUP_IDS: Readonly<Record<PresetId, string>> = {
   'bash-native': 'bash-native-shell',
   'bash-native-minimal': 'bash-native-shell-minimal',
+  'bash-native-ptc': 'bash-native-shell-ptc',
 }
 
-/** Display metadata of both presets. `name` is published, so display copy is this bundle's, not a locale key. */
+/** Display metadata of every preset. `name` is published, so display copy is this bundle's, not a locale key. */
 const PRESET_META: Readonly<Record<PresetId, Readonly<{ name: string; description: string; order: number }>>> = {
   'bash-native': {
     name: 'Native Bash (Windows)',
@@ -107,6 +112,12 @@ const PRESET_META: Readonly<Record<PresetId, Readonly<{ name: string; descriptio
     description:
       'The lean Native Bash preset — a persona, an image-only file tool, a compaction group and one persistent bash shell on the rubash engine this bundle ships and verifies, with the short environment contract.',
     order: 6,
+  },
+  'bash-native-ptc': {
+    name: 'Native Bash (Windows, PTC)',
+    description:
+      'A Native Bash preset that follows the PTC composition of the installed harness: every tool is reached from inside a run_code program through the generated SDK, and bash runs on the rubash engine this bundle ships and verifies, with the harness file sandbox and background jobs.',
+    order: 7,
   },
 }
 
@@ -259,9 +270,9 @@ function replaceShellSurface(rows: readonly PresetRow[], surface: ShellSurface, 
 /**
  * Build the realm group that replaces one shipped shell surface.
  *
- * The two presets differ in what the shell is for: `standard` carries a one-shot bash tool and no
- * persistent one, so this bundle mounts the shipped tool row (see {@link realmBashRow}) and keeps its own
- * persistent tool switched off as a switchable extra; `minimal` carries one persistent shell and no
+ * The compositions differ in what the shell is for: `standard` and `ptc` carry a one-shot bash tool and
+ * no persistent one, so this bundle mounts the shipped tool row (see {@link realmBashRow}) and keeps its
+ * own persistent tool switched off as a switchable extra; `minimal` carries one persistent shell and no
  * one-shot tool, so it mounts that one enabled and nothing else. Neither group carries the shipped pwsh
  * rows: the group isolates `shell`, so a pwsh tool inside it would run on this bundle's bash.
  * @param id - which preset the group belongs to.
@@ -271,7 +282,7 @@ function replaceShellSurface(rows: readonly PresetRow[], surface: ShellSurface, 
  * @throws when the shipped composition carries no one-shot bash row for the group to mount.
  */
 function shellGroupFor(id: PresetId, replaced: ReadonlyMap<string, PresetRow>, at: string): PresetRow {
-  const full = id === 'bash-native'
+  const full = replaced.has(BASH_TOOL_ROW)
   const children: PresetRow[] = [EXECUTOR_ROW, TERMINAL_ROW, TERMINAL_PTY_ROW]
   if (full) children.push(realmBashRow(replaced, at))
   children.push(full ? { ...PERSISTENT_ROW, disabled: true } : PERSISTENT_ROW)

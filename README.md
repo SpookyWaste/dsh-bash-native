@@ -17,7 +17,7 @@
 [![Listed on dsh-plugin.org](https://dsh-plugin.org/badges/listed.svg)](https://dsh-plugin.org/zh/plugins/spookywaste/dsh-bash-native)
 [![npm downloads](https://img.shields.io/npm/dm/dsh-bash-native.svg)](https://www.npmjs.com/package/dsh-bash-native)
 [![npm](https://img.shields.io/npm/v/dsh-bash-native?logo=npm&logoColor=white)](https://www.npmjs.com/package/dsh-bash-native)
-[![DSH](https://img.shields.io/badge/DSH-0.2.0%20--%200.2.3-blue)](https://github.com/deepseek-ai/deepseek-harness)
+[![DSH](https://img.shields.io/badge/DSH-0.2.0%20--%200.3.0-blue)](https://github.com/deepseek-ai/deepseek-harness)
 [![Powered by rubash](https://img.shields.io/badge/powered%20by-rubash-64CEF7)](https://github.com/unixwin/rubash)
 
 **中文** &nbsp;·&nbsp; [**English**](README.en.md)
@@ -115,7 +115,7 @@ https://github.com/SpookyWaste/dsh-bash-native
     </tr>
     <tr>
       <td><b>DSH</b></td>
-      <td><code>&gt;=0.2.0-rc.2 &lt;0.3.0-0</code>（0.2.0-rc.2 - 0.2.3-alpha.2实测）</td>
+      <td><code>&gt;=0.2.0-rc.2 &lt;0.4.0-0</code>（0.2.0-rc.2 - 0.3.0-alpha.1 实测）</td>
     </tr>
     <tr>
       <td><b>持久终端组件</b></td>
@@ -133,6 +133,7 @@ https://github.com/SpookyWaste/dsh-bash-native
 - **0.3.7**：引擎升级到 `rubash` 1.5.1——三笔补丁按新 pin 重切为 `151-001`–`151-003`，新增 `151-004` 让 `command -v` 的答案保留可执行文件后缀、`151-005` 让诊断重新以读者名（`bash`/`-c` 的名字操作数）打头，而不是引擎安装路径.
 - **0.3.8**：引擎升级到 `rubash` 1.5.2——两天的收尾回归波（76 个提交、48 个 GNU 差分 issue）。五笔补丁保留.
 - **0.3.9**：引擎升级到 `rubash` 1.5.4——1.5.3 与 1.5.4 两轮。五笔补丁零重切，只换前缀。同时把 `rm` 的「末尾分隔符必须是目录」规则补进工具链（brush 时代 `0017` 的等价物），`rm -r file/` 不再随卷而异。
+- **0.4.0**：新增 `Native Bash (Windows, PTC)` 预设——跟随本机安装的 `ptc` 组合，工具全部从 `run_code` 程序里经生成的 SDK 调用，`bash` 仍跑在随包引擎上；DSH 兼容窗口扩到 `>=0.1.7-rc.2 <0.4.0-0`（0.3.0-alpha.1 实测）
 
 | 树 | 旧（逐条目） | 补丁（枚举） |
 |---|---|---|
@@ -196,9 +197,9 @@ https://github.com/SpookyWaste/dsh-bash-native
 
 ---
 
-## 🎛 两个预设
+## 🎛 三个预设
 
-[`cordis.patch.yml`](cordis.patch.yml) 只有**一行注册器**（`dsh-bash-native/presets`），两个 preset 由插件在运行时注册：启动时读**本机安装的** `presets/{standard,minimal}.patch.yml`，把 shipped 的 shell 面换成插件自己的 realm group，不影响其他 preset。
+[`cordis.patch.yml`](cordis.patch.yml) 只有**一行注册器**（`dsh-bash-native/presets`），三个 preset 由插件在运行时注册：启动时读**本机安装的** `presets/{standard,minimal,ptc}.patch.yml`，把 shipped 的 shell 面换成插件自己的 realm group，不影响其他 preset。
 
 <table>
   <thead>
@@ -219,12 +220,17 @@ https://github.com/SpookyWaste/dsh-bash-native
       <td>读本机那条线的 <code>minimal</code> 并只换 shell 面：一个 persona 与一个持久 bash。</td>
       <td>只要一个 shell 的轻量会话</td>
     </tr>
+    <tr>
+      <td><b>Native Bash (Windows, PTC)</b><br><sub>id <code>bash-native-ptc</code>，order 7</sub></td>
+      <td>读本机那条线的 <code>ptc</code> 并只换 shell 面：所有工具从 <code>run_code</code> 程序里经生成的 SDK 调用，<code>bash</code> 跑在这个引擎上</td>
+      <td>想在 PTC 模式里用原生 bash</td>
+    </tr>
   </tbody>
 </table>
 
 ## 📟 持久终端组件
 
-插件页面里 `dsh-bash-native` 提供**两个可分别开关的组件**：`dsh-bash-native/presets`（两个预设，默认开）与 `dsh-bash-native/terminal`（提供 6 个交互式持久终端工具，默认关）。
+插件页面里 `dsh-bash-native` 提供**两个可分别开关的组件**：`dsh-bash-native/presets`（三个预设，默认开）与 `dsh-bash-native/terminal`（提供 6 个交互式持久终端工具，默认关）。
 
 <p align="center">
   <img src="img/example1.jpg" width="50%">
@@ -255,7 +261,7 @@ https://github.com/SpookyWaste/dsh-bash-native
     <tr>
       <td><code>requireEngineOnLoad</code></td>
       <td><code>false</code></td>
-      <td>无引擎时是加载失败，还是每次调用失败（两个预设都设 <code>true</code>）</td>
+      <td>无引擎时是加载失败，还是每次调用失败（三个预设都设 <code>true</code>）</td>
     </tr>
     <tr>
       <td><code>toolsDir</code></td>

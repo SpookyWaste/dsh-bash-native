@@ -97,12 +97,40 @@ const MINIMAL = `- insert:
                 disabled: !!js process.platform !== 'win32'
 `;
 
+/** The shipped `ptc` shape: the same two shell rows, the programmatic executor, and the workflow rows switched off. */
+const PTC = `- insert:
+    - id: preset-ptc
+      name: '@deepseek-ai/dsh-agent-preset'
+      config:
+        id: ptc
+        order: 2
+        plugins:
+          - id: persona
+            name: '@deepseek-ai/dsh-persona'
+            config:
+              prefix: You are a coding agent powered by the {{model}} model.
+          - id: tool-bash
+            name: '@deepseek-ai/dsh-tool-bash'
+            disabled: !!js process.platform === 'win32'
+          - id: tool-pwsh
+            name: '@deepseek-ai/dsh-tool-pwsh'
+            disabled: !!js process.platform !== 'win32'
+          - id: workflow-ptc
+            name: '@deepseek-ai/dsh-workflow-ptc'
+            disabled: true
+          - id: tool-workflow
+            name: '@deepseek-ai/dsh-tool-workflow'
+            disabled: true
+          - id: tool-executor-ptc
+            name: '@deepseek-ai/dsh-tool-executor-ptc'
+`;
+
 /**
  * A throwaway host tree: one package carrying the shipped preset files, and the file base URL a registry
  * row would expose. The fixture's export map mirrors the real package's, so a resolve of its manifest is
  * the same question the shipped package answers.
  */
-function fixtureHost({ standard = STANDARD, minimal = MINIMAL } = {}) {
+function fixtureHost({ standard = STANDARD, minimal = MINIMAL, ptc = PTC } = {}) {
   const dir = mkdtempSync(join(tmpdir(), "preset-host-"));
   const pkg = join(dir, "node_modules", "@deepseek-ai", "dsh-web-app");
   mkdirSync(join(pkg, "presets"), { recursive: true });
@@ -112,6 +140,7 @@ function fixtureHost({ standard = STANDARD, minimal = MINIMAL } = {}) {
   );
   writeFileSync(join(pkg, "presets", "standard.patch.yml"), standard);
   writeFileSync(join(pkg, "presets", "minimal.patch.yml"), minimal);
+  writeFileSync(join(pkg, "presets", "ptc.patch.yml"), ptc);
   writeFileSync(join(dir, "cordis.patch.yml"), "[]\n");
   const cleanup = () => rmSync(dir, { recursive: true, force: true });
   process.on("exit", cleanup);
@@ -194,7 +223,7 @@ const host = fixtureHost();
 // 1. The ids are the pinned ones, the entry declares the registry dependency it needs, and the platform
 // contract is the shipped engine's: one platform, asked as a parameter.
 {
-  assert.deepEqual([...PRESET_IDS], ["bash-native", "bash-native-minimal"]);
+  assert.deepEqual([...PRESET_IDS], ["bash-native", "bash-native-minimal", "bash-native-ptc"]);
   assert.equal(name, "bash-native-presets");
   assert.deepEqual(inject, ["agentPresets"]);
   assert.equal(isSupportedPlatform(SUPPORTED_PLATFORM), true, "the platform the engine exists on is served");
@@ -205,7 +234,7 @@ const host = fixtureHost();
 // 2. The row's own configuration validates the ids it registers.
 {
   const configured = Config({});
-  assert.deepEqual(configured.presets, ["bash-native", "bash-native-minimal"], "both presets register by default");
+  assert.deepEqual(configured.presets, ["bash-native", "bash-native-minimal", "bash-native-ptc"], "every preset registers by default");
   assert.deepEqual(Config({ presets: ["bash-native"] }).presets, ["bash-native"], "a deployment can register one");
   assert.deepEqual(Config({ presets: [] }).presets, [], "and can register none");
   assert.throws(() => Config({ presets: ["native-bash"] }), /presets/, "a typo is rejected at load");
@@ -409,7 +438,12 @@ const host = fixtureHost();
   assert.deepEqual(calls.registered.map((definition) => definition.id), [...PRESET_IDS]);
   assert.deepEqual(calls.registered[0].plugins.map((row) => row.id), ["persona", SHELL_GROUP_IDS["bash-native"], "tool-fs-search", "tool-jobs"]);
   assert.deepEqual(calls.registered[1].plugins.map((row) => row.id), ["persona", SHELL_GROUP_IDS["bash-native-minimal"]]);
-  assert.equal(logs.length, 2, "each registration reports what it carried");
+  assert.deepEqual(
+    calls.registered[2].plugins.map((row) => row.id),
+    ["persona", SHELL_GROUP_IDS["bash-native-ptc"], "workflow-ptc", "tool-workflow", "tool-executor-ptc"],
+    "the PTC composition keeps its programmatic executor and its switched-off workflow rows",
+  );
+  assert.equal(logs.length, 3, "each registration reports what it carried");
   assert.match(
     logs[0],
     new RegExp(
@@ -417,9 +451,15 @@ const host = fixtureHost();
     ),
   );
   assert.match(logs[1], /preset 'bash-native-minimal' registered \(2 rows; 1 carried from minimal\.patch\.yml/);
+  assert.match(
+    logs[2],
+    new RegExp(
+      `preset 'bash-native-ptc' registered \\(5 rows; 4 carried from ptc\\.patch\\.yml; tool-bash \\+ tool-pwsh replaced by ${SHELL_GROUP_IDS["bash-native-ptc"]}; .*ptc\\.patch\\.yml\\)$`,
+    ),
+  );
   dispose();
-  assert.deepEqual(calls.unregistered, [...PRESET_IDS], "disposal unregisters both definitions");
-  pass("the entry registers both compositions, reports what it carried, and unregisters on disposal");
+  assert.deepEqual(calls.unregistered, [...PRESET_IDS], "disposal unregisters every definition");
+  pass("the entry registers every composition, reports what it carried, and unregisters on disposal");
 }
 
 // 13. Off Windows nothing is read and nothing is registered: the presets would advertise a shell this
@@ -467,14 +507,14 @@ const host = fixtureHost();
   await apply(upgraded.ctx, { presets: [...PRESET_IDS] });
   assert.deepEqual(
     upgraded.calls.registered.map((definition) => definition.id),
-    ["bash-native-minimal"],
-    "the id another registration holds is skipped, and the free one is still registered",
+    ["bash-native-minimal", "bash-native-ptc"],
+    "the id another registration holds is skipped, and the free ones are still registered",
   );
   assert.equal(upgraded.warnings.length, 1, "the skip is reported");
   assert.match(upgraded.warnings[0], /preset 'bash-native' is already registered in this process/);
   assert.match(upgraded.warnings[0], /restart/, "and it names the one action that clears it");
   upgraded.dispose();
-  assert.deepEqual(upgraded.calls.unregistered, ["bash-native-minimal"], "no disposer is held for a definition this entry does not own");
+  assert.deepEqual(upgraded.calls.unregistered, ["bash-native-minimal", "bash-native-ptc"], "no disposer is held for a definition this entry does not own");
 
   // The tolerance is for that one message and that one id: anything else is still a misconfiguration.
   const broken = fakeHost({

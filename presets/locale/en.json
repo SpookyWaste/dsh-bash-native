@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Native Bash presets",
-    "description": "Two agent presets: Windows-native POSIX bash on the bundled Rust brush engine, with the shell, file, job and delegation tools."
+    "description": "Three agent presets: Windows-native POSIX bash on the bundled Rust brush engine, following the installed standard / minimal / ptc compositions, with the shell, file, job and delegation tools."
   }
 }

@@ -7,10 +7,11 @@
 # Only that second base sees a harness package the profile does not carry, which is what lets one
 # published composition follow the harness line it is installed on: a row whose package this host does
 # not ship is left out instead of failing the mount audit, which would mark the whole preset broken.
-# `lib/presets.js` reads both definitions from the shipped preset files of the host's own harness line
-# (`lib/preset-source.js` reads `presets/standard.patch.yml` and `presets/minimal.patch.yml` out of the
-# `@deepseek-ai/dsh-web-app` installation the registry itself lives in) and registers them with only the
-# shell surface replaced (`lib/preset-data.js`). Every other row — and every platform branch the shipped
+# `lib/presets.js` reads each definition from the shipped preset files of the host's own harness line
+# (`lib/preset-source.js` reads `presets/standard.patch.yml`, `presets/minimal.patch.yml` and
+# `presets/ptc.patch.yml` out of the `@deepseek-ai/dsh-web-app` installation the registry itself lives in)
+# and registers them with only the shell surface replaced (`lib/preset-data.js`). Every other row — and
+# every platform branch the shipped
 # file carries — therefore arrives from that file instead of a copy taken at release time, and
 # `test/test-preset-parity.mjs` is the drift alarm for the shape of the surface this bundle replaces. The
 # measurements behind this are docs/research.md sections 58 and 67.
@@ -46,6 +47,7 @@
         presets:
           - bash-native
           - bash-native-minimal
+          - bash-native-ptc
 
     - id: bash-native-terminal
       name: 'dsh-bash-native/terminal'

@@ -17,7 +17,7 @@
 [![Listed on dsh-plugin.org](https://dsh-plugin.org/badges/listed.svg)](https://dsh-plugin.org/zh/plugins/spookywaste/dsh-bash-native)
 [![npm downloads](https://img.shields.io/npm/dm/dsh-bash-native.svg)](https://www.npmjs.com/package/dsh-bash-native)
 [![npm](https://img.shields.io/npm/v/dsh-bash-native?logo=npm&logoColor=white)](https://www.npmjs.com/package/dsh-bash-native)
-[![DSH](https://img.shields.io/badge/DSH-0.2.0%20--%200.2.3-blue)](https://github.com/deepseek-ai/deepseek-harness)
+[![DSH](https://img.shields.io/badge/DSH-0.2.0%20--%200.3.0-blue)](https://github.com/deepseek-ai/deepseek-harness)
 [![Powered by rubash](https://img.shields.io/badge/powered%20by-rubash-64CEF7)](https://github.com/unixwin/rubash)
 
 [**中文**](README.md) &nbsp;·&nbsp; **English**
@@ -115,7 +115,7 @@ After a restart, set **Native Bash (Windows)** as the default preset under **Set
     </tr>
     <tr>
       <td><b>DSH</b></td>
-      <td><code>&gt;=0.2.0-rc.2 &lt;0.3.0-0</code> (0.2.0-rc.2 - 0.2.3-alpha.2 tested)</td>
+      <td><code>&gt;=0.2.0-rc.2 &lt;0.4.0-0</code> (0.2.0-rc.2 - 0.3.0-alpha.1 tested)</td>
     </tr>
     <tr>
       <td><b>Persistent-terminal component</b></td>
@@ -133,6 +133,7 @@ After a restart, set **Native Bash (Windows)** as the default preset under **Set
 - **0.3.7**: the engine moved to `rubash` 1.5.1 — the three patches were re-cut as `151-001`–`151-003`, and two new ones: `151-004` keeps the executable suffix on `command -v` answers, `151-005` makes diagnostics lead with the reader name (`bash` or the `-c` name operand) instead of the engine's install path.
 - **0.3.8**: the engine moved to `rubash` 1.5.2 — the two-day follow-up wave (76 commits, 48 GNU-differential issues). The five patches stay.
 - **0.3.9**: the engine moved to `rubash` 1.5.4 — the 1.5.3 and 1.5.4 waves. The five patches needed no re-cut, only a prefix change. It also restores the `rm` rule that a trailing separator has to name a directory (the equivalent of the retired brush `0017`), so `rm -r file/` no longer depends on the volume.
+- **0.4.0**: adds the `Native Bash (Windows, PTC)` preset, which follows the installed `ptc` composition — every tool is reached from a `run_code` program through the generated SDK, with `bash` still on the bundled engine. The DSH window widens to `>=0.1.7-rc.2 <0.4.0-0` (measured on 0.3.0-alpha.1).
 
 | Tree | Before (per entry) | Patched (enumeration) |
 |---|---|---|
@@ -196,9 +197,9 @@ The engine is **rubash** ([`unixwin/rubash`](https://github.com/unixwin/rubash),
 
 ---
 
-## 🎛 Two presets
+## 🎛 Three presets
 
-[`cordis.patch.yml`](cordis.patch.yml) carries **one registrar line** (`dsh-bash-native/presets`), and the plugin registers both presets at runtime: it reads the **locally installed** `presets/{standard,minimal}.patch.yml` and replaces the shell surface with its own realm group, without affecting the other presets.
+[`cordis.patch.yml`](cordis.patch.yml) carries **one registrar line** (`dsh-bash-native/presets`), and the plugin registers all three at runtime: it reads the **locally installed** `presets/{standard,minimal,ptc}.patch.yml` and replaces the shell surface with its own realm group, without affecting the other presets.
 
 <table>
   <thead>
@@ -219,12 +220,17 @@ The engine is **rubash** ([`unixwin/rubash`](https://github.com/unixwin/rubash),
       <td>Reads that line's <code>minimal</code> and replaces only the shell surface: one persona and one persistent bash.</td>
       <td>A lean session that only needs a shell</td>
     </tr>
+    <tr>
+      <td><b>Native Bash (Windows, PTC)</b><br><sub>id <code>bash-native-ptc</code>, order 7</sub></td>
+      <td>Reads that line's <code>ptc</code> and replaces only the shell surface: every tool is reached from a <code>run_code</code> program through the generated SDK, with <code>bash</code> on this engine</td>
+      <td>Native bash inside PTC mode</td>
+    </tr>
   </tbody>
 </table>
 
 ## 📟 Persistent-terminal component
 
-On the plugins page `dsh-bash-native` offers **two independently switchable components**: `dsh-bash-native/presets` (the two presets, on by default) and `dsh-bash-native/terminal` (six interactive persistent-terminal tools, off by default).
+On the plugins page `dsh-bash-native` offers **two independently switchable components**: `dsh-bash-native/presets` (the three presets, on by default) and `dsh-bash-native/terminal` (six interactive persistent-terminal tools, off by default).
 
 <p align="center">
   <img src="img/example1.jpg" width="50%">
@@ -255,7 +261,7 @@ This component and the built-in **persistent terminal** (@deepseek-ai/dsh-experi
     <tr>
       <td><code>requireEngineOnLoad</code></td>
       <td><code>false</code></td>
-      <td>Whether a missing engine fails the load or every call (both presets set <code>true</code>)</td>
+      <td>Whether a missing engine fails the load or every call (all three presets set <code>true</code>)</td>
     </tr>
     <tr>
       <td><code>toolsDir</code></td>

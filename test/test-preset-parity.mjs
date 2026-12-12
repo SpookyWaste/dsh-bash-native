@@ -38,6 +38,7 @@ function pass(name) {
 const SURFACE_ROWS = {
   "bash-native": ["tool-bash", "tool-pwsh"],
   "bash-native-minimal": ["persistent-shell"],
+  "bash-native-ptc": ["tool-bash", "tool-pwsh"],
 };
 
 /**
@@ -50,6 +51,7 @@ const SURFACE_ROWS = {
 const ENABLED_BASH_ROWS = {
   "bash-native": ["tool-bash"],
   "bash-native-minimal": ["bash-native-persistent"],
+  "bash-native-ptc": ["tool-bash"],
 };
 
 /**
@@ -82,6 +84,13 @@ const REVIEWED_SHIPPED_EXPRESSIONS = {
     ["tool-plugin-manager.disabled", "!ctx.get('profileContext')"],
   ]),
   "bash-native-minimal": new Map(),
+  "bash-native-ptc": new Map([
+    [
+      "skill-filesystem.config.customSkillDirs[0]",
+      "process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:path').dirname(process.getBuiltinModule('node:module').createRequire(baseUrl).resolve('@deepseek-ai/dsh-agent-preset/package.json')), 'skills')",
+    ],
+    ["tool-plugin-manager.disabled", "!ctx.get('profileContext')"],
+  ]),
 };
 
 /** A JSON form that ignores mapping key order, which YAML makes no promise about. */
@@ -282,6 +291,18 @@ console.log(`\nupstream preset: ${upstreamPath} (${standard.shipped} rows, ${sta
   } else {
     const minimal = await checkShipped("bash-native-minimal", minimalPath);
     console.log(`upstream preset: ${minimalPath} (${minimal.shipped} rows, ${minimal.carried} carried)`);
+  }
+}
+
+// The PTC preset follows the shipped `ptc` file beside the located standard one: the same two-row shell
+// surface as `standard`, with the programmatic executor this bundle carries untouched.
+{
+  const ptcPath = join(dirname(upstreamPath), "ptc.patch.yml");
+  if (!existsSync(ptcPath)) {
+    console.log("SKIP  the upstream ptc preset is not next to the located standard one");
+  } else {
+    const ptc = await checkShipped("bash-native-ptc", ptcPath);
+    console.log(`upstream preset: ${ptcPath} (${ptc.shipped} rows, ${ptc.carried} carried)`);
   }
 }
 
