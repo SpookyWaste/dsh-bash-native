@@ -1,16 +1,20 @@
-// The interactive terminal component's composition spec.
+// The visible-terminal component's composition spec.
 //
-// The component is one Loader entry that has to bring up four children in one isolated `shell` realm:
-// this bundle's executor, the harness's terminal registry, its bash PTY backend and its six
-// `terminal_*` tools. What this spec pins is the part the patch file cannot show — that mounting the
-// entry produces a registry carrying a `shell` backend and a runtime that receives all six tool names,
-// and that disposal takes both away again — because a component that mounts without contributing them
-// would present to the user as a switch that silently does nothing.
+// With no terminal controller in the test composition, the component's default `auto` mode takes the
+// legacy stack: this bundle's executor, the harness's terminal registry, its `dsh-terminal-bash` backend
+// and its six `terminal_*` tools, in one isolated `shell` realm. What this spec pins is the part the
+// patch file cannot show — that mounting the entry produces a registry carrying a `shell` backend and a
+// runtime that receives all six tool names, and that disposal takes both away again — because a
+// component that mounts without contributing them would present to the user as a switch that silently
+// does nothing. The visible stack and the sidebar shell profile are decided without a PTY and are pinned
+// as pure functions at the end of this file.
 //
 // It needs no PTY, so unlike `test-terminal-pty.mjs` it runs everywhere, a confined session included.
 import assert from "node:assert/strict";
 import { Context } from "@deepseek-ai/cordis";
-import { readFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import LocalSandboxProvider from "@deepseek-ai/dsh-sandbox-local";
 import SandboxPolicy from "@deepseek-ai/dsh-sandbox-policy";
 import SessionProjectionRegistry from "@deepseek-ai/dsh-session-projection";
@@ -20,6 +24,7 @@ import ToolRuntime from "@deepseek-ai/dsh-tools";
 import { TERMINAL_TOOL_NAMES } from "../lib/entries.js";
 import { findEngine } from "../scripts/engine-harness.mjs";
 import * as component from "../lib/terminal.js";
+import { chooseTerminalMode, configureSidebarShell, terminalControllerExpected } from "../lib/terminal.js";
 
 let passed = 0;
 function pass(name) {
@@ -78,10 +83,184 @@ async function compose() {
   }
 }
 
+// Decide the mode and the sidebar shell profile without a controller or a PTY. These are the parts a
+// Web/Desktop composition exercises; the mount below covers the fallback this checkout can run.
+{
+  assert.deepEqual(component.inject, ["subprocess"], "the component waits for the subprocess provider instead of racing its activation");
+  pass("the component declares the subprocess dependency the desktop bridge installs on");
+
+  assert.equal(chooseTerminalMode({ get: () => undefined }, "auto"), "legacy", "auto falls back to the registry stack without a controller");
+  assert.equal(chooseTerminalMode({ get: () => ({}) }, "auto"), "visible", "auto chooses the sidebar stack when the controller is present");
+  assert.equal(chooseTerminalMode({ get: () => ({}) }, "legacy"), "legacy", "an explicit legacy mode is honoured");
+  assert.equal(chooseTerminalMode({ get: () => undefined }, "compat"), "compat", "compat does not need a controller");
+  assert.equal(chooseTerminalMode({ get: () => undefined }, "auto", true), "visible", "auto waits for a declared controller instead of falling back while it activates");
+  assert.equal(chooseTerminalMode({ get: () => undefined }, "visible", true), "visible", "visible accepts a declared controller that is still activating");
+  assert.equal(chooseTerminalMode({ get: () => undefined }, "auto", false), "legacy", "auto still falls back when the composition declares no controller");
+  assert.throws(
+    () => chooseTerminalMode({ get: () => undefined }, "visible"),
+    /needs a composition that mounts terminalController/,
+    "visible fails loudly when the composition has no controller",
+  );
+  assert.throws(
+    () => chooseTerminalMode({ get: () => undefined }, "visible", false),
+    /needs a composition that mounts terminalController/,
+    "an explicit visible still fails when the composition declares no controller",
+  );
+  pass("mode selection waits for a declared controller, falls back without one, and refuses visible when none is declared");
+
+  const controllerEntry = { options: { name: "@deepseek-ai/dsh-api-terminal-controller" }, disabled: false };
+  const withLoader = (entries) => ({ get: (name) => (name === "loader" ? { entries: () => entries } : undefined) });
+  assert.equal(terminalControllerExpected(withLoader([controllerEntry])), true, "an enabled controller entry is expected before its service is active");
+  assert.equal(terminalControllerExpected(withLoader([{ ...controllerEntry, disabled: true }])), false, "a disabled controller entry is not expected");
+  assert.equal(terminalControllerExpected(withLoader([])), false, "a composition without a controller entry is legacy");
+  assert.equal(terminalControllerExpected({ get: (name) => (name === "terminalController" ? {} : undefined) }), true, "an already active controller is expected");
+  assert.equal(terminalControllerExpected({ get: () => undefined }), false, "a direct caller with no Loader sees no controller");
+  pass("the controller expectation follows the Loader's controller entry rather than a service that is still activating");
+
+  const engine = { path: "C:\\plugins\\dsh-bash-native\\engine\\win32-x64\\rubash.exe", args: ["--noprofile", "--norc", "-i"] };
+  const fresh = { config: {} };
+  const installed = configureSidebarShell(fresh, engine);
+  assert.equal(installed.applied, true, "the sidebar profile is written when the controller has none");
+  assert.deepEqual(fresh.config.shell, { path: engine.path, name: "Native Bash (Windows)", args: engine.args });
+  installed.dispose();
+  assert.equal(fresh.config.shell, undefined, "disposal restores the controller's unset profile");
+
+  const configured = { config: { shell: { path: "C:\\Windows\\System32\\cmd.exe", name: "cmd", args: [] } } };
+  const kept = configureSidebarShell(configured, engine);
+  assert.equal(kept.applied, false, "a deployment's own shell profile wins");
+  assert.equal(configured.config.shell.path, "C:\\Windows\\System32\\cmd.exe");
+  kept.dispose();
+  assert.equal(configured.config.shell.path, "C:\\Windows\\System32\\cmd.exe", "disposal does not clear someone else's profile");
+
+  const frozen = Object.freeze({ config: Object.freeze({}) });
+  const refused = configureSidebarShell(frozen, engine);
+  assert.equal(refused.applied, false, "a frozen controller configuration is reported, not thrown");
+  pass("the sidebar shell profile respects the controller, restores on disposal and refuses safely");
+}
+
+// The Loader creates entries before their services are active. Mounting this component while its terminal
+// controller is still pending used to see `terminalController === undefined` and permanently choose the
+// registry-only legacy stack. The composition's Loader entry has to make auto choose the visible stack and
+// hold it until the controller activates; the shell profile is owned by a child that waits too.
+{
+  // A host installation this checkout can resolve without a desktop app.asar: the component's visible mode
+  // imports the panel from it, and the panel's own `terminalController` dependency is the wait under test.
+  const hostRoot = mkdtempSync(join(tmpdir(), "dsh-bash-native-loader-"));
+  const previousInstall = process.env.DSH_INSTALL_DIR;
+  try {
+    const dshDir = join(hostRoot, "node_modules", "@deepseek-ai", "dsh");
+    const panelDir = join(hostRoot, "node_modules", "@deepseek-ai", "dsh-terminal-panel");
+    mkdirSync(dshDir, { recursive: true });
+    mkdirSync(join(panelDir, "lib"), { recursive: true });
+    writeFileSync(join(dshDir, "package.json"), JSON.stringify({ name: "@deepseek-ai/dsh", version: "0.0.0" }));
+    writeFileSync(
+      join(panelDir, "package.json"),
+      JSON.stringify({ name: "@deepseek-ai/dsh-terminal-panel", version: "0.0.0", type: "module", main: "lib/index.js" }),
+    );
+    writeFileSync(
+      join(panelDir, "lib", "index.js"),
+      "export const name = 'test-terminal-panel';\n" +
+        "export const inject = ['terminalController'];\n" +
+        "export function apply() { globalThis.__dshTestPanelApplied = (globalThis.__dshTestPanelApplied ?? 0) + 1; }\n",
+    );
+    process.env.DSH_INSTALL_DIR = dshDir;
+    delete globalThis.__dshTestPanelApplied;
+
+    const ctx = new Context();
+    ctx.plugin(SystemPrompt);
+    ctx.plugin(ToolRuntime);
+    ctx.plugin(LocalSubprocessRuntime);
+    ctx.plugin(LocalSandboxProvider, { workspaceRoot: process.cwd() });
+    ctx.plugin(SandboxPolicy, { mode: "workspace-write", workspaceRoot: process.cwd() });
+    ctx.plugin(SessionProjectionRegistry);
+    ctx.provide("loader", {
+      entries: () => [{ options: { name: "@deepseek-ai/dsh-api-terminal-controller" }, disabled: false }],
+    });
+    await settle();
+
+    const enginePath = findEngine();
+    assert.ok(enginePath !== null, "this package resolves the engine the wait test hands the shell profile");
+    const controller = { config: {} };
+    const fiber = ctx.plugin(component, {
+      mode: "auto",
+      runInBackground: true,
+      sidebarShell: true,
+      readUserTerminals: true,
+      desktopPtyCompat: false,
+      nodePath: "",
+    });
+    await settle(300);
+    assert.equal(ctx.get("terminalController"), undefined, "the composition's controller is not active yet");
+    assert.equal(globalThis.__dshTestPanelApplied, undefined, "the panel waits for its controller dependency");
+
+    ctx.plugin({
+      name: "test-terminal-controller",
+      apply: (scoped) => {
+        scoped.provide("terminalController", controller);
+      },
+    });
+    await fiber;
+    await settle(500);
+
+    assert.equal(controller.config.shell?.path, enginePath, "the sidebar shell profile is installed once the controller activates");
+    assert.equal(globalThis.__dshTestPanelApplied, 1, "the visible panel applies after the controller activates");
+    await fiber.dispose();
+    assert.equal(controller.config.shell, undefined, "disposal restores the controller's shell profile");
+    await ctx.fiber.dispose();
+    pass("a controller declared by the Loader makes auto mount the visible stack and apply the shell profile when it activates");
+  } finally {
+    if (previousInstall === undefined) delete process.env.DSH_INSTALL_DIR;
+    else process.env.DSH_INSTALL_DIR = previousInstall;
+    delete globalThis.__dshTestPanelApplied;
+    rmSync(hostRoot, { recursive: true, force: true });
+  }
+}
+
+// A Loader recomposition updates the entry tree while the root services are settling. The bridge reads
+// `subprocess` during `apply`, so mounting this entry before that provider is active used to throw the
+// "composition does not provide it" error even though the composition does. The declared dependency
+// has to hold the entry pending until the provider is active, and then let the compat-only mount run.
+if (process.platform === "win32") {
+  const previousElectron = process.versions.electron;
+  process.versions.electron = "test";
+  const ctx = new Context();
+  const logs = [];
+  const info = ctx.logger.info.bind(ctx.logger);
+  ctx.logger.info = (...args) => {
+    logs.push(args.map(String).join(" "));
+    return info(...args);
+  };
+  let fiber;
+  try {
+    fiber = ctx.plugin(component, {
+      mode: "compat",
+      runInBackground: true,
+      sidebarShell: false,
+      readUserTerminals: false,
+      desktopPtyCompat: true,
+      nodePath: process.execPath,
+    });
+    await settle(300);
+    assert.equal(fiber.state, 0, "the component stays pending while the subprocess provider is not active");
+    ctx.plugin(LocalSubprocessRuntime);
+    await settle(1200);
+    assert.equal(fiber.state, 2, "the component activates once the subprocess provider is active");
+    assert.ok(
+      logs.some((line) => line.includes("compat-only mode")),
+      `the bridge installs after the provider activates (saw: ${logs.join(" | ") || "nothing"})`,
+    );
+  } finally {
+    if (fiber !== undefined) await fiber.dispose();
+    if (previousElectron === undefined) delete process.versions.electron;
+    else process.versions.electron = previousElectron;
+  }
+  pass("the component waits for subprocess during a recomposition and then installs the ConPTY bridge");
+}
+
 const composed = await compose();
 
 if (composed === null) {
-  console.log("\n0 项通过（组件未安装齐全，见上面的 SKIP）");
+  console.log(`\n${passed} 项通过（组件栈未安装齐全，见上面的 SKIP）`);
 } else {
   const { ctx, seen, fiber } = composed;
 
@@ -161,6 +340,11 @@ if (composed === null) {
       "the backend and the tools pin the same terminal package version",
     );
     assert.equal(pinOf(versions[0], "@deepseek-ai/dsh-agent"), pinOf(versions[1], "@deepseek-ai/dsh-agent"), "and the same agent version");
+    for (const name of ["@deepseek-ai/dsh-terminal-panel", "@deepseek-ai/dsh-api-terminal-controller"]) {
+      assert.equal(manifest.dependencies?.[name], undefined, `${name} must not be a runtime dependency`);
+      assert.equal(manifest.peerDependencies?.[name] !== undefined, true, `${name} is an optional peer the host provides`);
+      assert.equal(manifest.peerDependenciesMeta?.[name]?.optional, true, `${name} is optional: older harness lines simply do not have it`);
+    }
     pass("no copy of the terminal packages is published, and the resolved copies agree on one harness line");
   }
 

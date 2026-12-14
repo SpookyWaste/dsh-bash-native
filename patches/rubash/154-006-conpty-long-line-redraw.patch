@@ -1,0 +1,156 @@
+diff --git a/src/console_readline.rs b/src/console_readline.rs
+index acd178e..0292f1a 100644
+--- a/src/console_readline.rs
++++ b/src/console_readline.rs
+@@ -23,7 +23,8 @@
+ 
+ #[cfg(windows)]
+ use windows_sys::Win32::System::Console::{
+-    GetConsoleMode, ReadConsoleInputW, SetConsoleMode, INPUT_RECORD as WIN_INPUT_RECORD,
++    GetConsoleMode, GetConsoleScreenBufferInfo, GetStdHandle, ReadConsoleInputW, SetConsoleMode,
++    CONSOLE_SCREEN_BUFFER_INFO, INPUT_RECORD as WIN_INPUT_RECORD, STD_OUTPUT_HANDLE,
+ };
+ 
+ /// Turn one console key event into the character stream the edit
+@@ -174,6 +175,26 @@ pub fn redraw_line(prompt_tail: &str, buffer: &str, cursor: usize) -> String {
+     out
+ }
+ 
++/// Display width of plain edit text, through the same [`char_width`] table
++/// the prompt width uses.
++#[cfg(windows)]
++fn text_width(text: &str) -> usize {
++    text.chars().map(char_width).sum()
++}
++
++/// Width of the console window, in columns; `None` when stdout is not a
++/// console (the ConPTY host still exposes one, so this normally answers).
++#[cfg(windows)]
++fn console_width() -> Option<usize> {
++    let mut info: CONSOLE_SCREEN_BUFFER_INFO = unsafe { std::mem::zeroed() };
++    let handle = unsafe { GetStdHandle(STD_OUTPUT_HANDLE) };
++    if handle.is_null() || unsafe { GetConsoleScreenBufferInfo(handle, &mut info) } == 0 {
++        return None;
++    }
++    let width = info.srWindow.Right - info.srWindow.Left + 1;
++    (width > 0).then_some(width as usize)
++}
++
+ /// A raw-mode console line editor over the process's stdin handle. `None`
+ /// everywhere the console path does not apply: non-Windows targets and any
+ /// stdin that is not a console (pipes, files, winpty/ConPTY relays that
+@@ -186,6 +207,12 @@ pub struct RawConsole {
+     raw: bool,
+     /// High half of a UTF-16 surrogate pair awaiting its low half.
+     pending_high_surrogate: Option<u16>,
++    /// Visible width of the console window, refreshed when a prompt starts.
++    cols: usize,
++    /// Row of the last painted edit cursor, relative to the edit line's
++    /// first row. The repaint moves back up this many rows before clearing,
++    /// so a buffer wider than the window is not appended below itself.
++    prev_cursor_row: usize,
+ }
+ 
+ #[cfg(windows)]
+@@ -207,6 +234,8 @@ impl RawConsole {
+             cooked_mode: mode,
+             raw: false,
+             pending_high_surrogate: None,
++            cols: console_width().unwrap_or(80).max(1),
++            prev_cursor_row: 0,
+         })
+     }
+ 
+@@ -227,6 +256,8 @@ impl RawConsole {
+             self.raw = true;
+         }
+         self.pending_high_surrogate = None;
++        self.cols = console_width().unwrap_or(self.cols).max(1);
++        self.prev_cursor_row = 0;
+     }
+ 
+     /// Restore the console's original mode — run before every accepted
+@@ -251,6 +282,44 @@ impl RawConsole {
+         let _ = err.flush();
+     }
+ 
++    /// Repaint the edit line in place, including the case where the line is
++    /// wider than the console window. The cursor is assumed to sit where the
++    /// previous repaint left it (or at the prompt end on the first repaint):
++    /// move up to the edit line's first row, clear the old frame, write the
++    /// new one, and position the cursor at the edit point.
++    // dsh-bash-native patch: the console screen buffer wraps a long edit line
++    // into several rows, and a bare CR in `redraw_line` returns to the start
++    // of the *current* row only. Each keystroke after the first wrap then
++    // appended another prompt+buffer below the old one. Track the row of the
++    // previous cursor, move back to the line's first row, clear the frame,
++    // and reposition the cursor at the edit point.
++    pub fn redraw(&mut self, prompt_tail: &str, buffer: &str, cursor: usize) {
++        let cols = self.cols.max(1);
++        let prompt_w = prompt_display_width(prompt_tail);
++        let cursor = cursor.min(buffer.len());
++        let cursor_w = prompt_w + text_width(&buffer[..cursor]);
++        let cursor_row = cursor_w / cols;
++        let cursor_col = cursor_w % cols;
++        let end_row = (prompt_w + text_width(buffer)) / cols;
++        let mut out = String::with_capacity(prompt_tail.len() + buffer.len() + 32);
++        if self.prev_cursor_row > 0 {
++            out.push_str(&format!("\x1b[{}A", self.prev_cursor_row));
++        }
++        out.push('\r');
++        out.push_str("\x1b[J");
++        out.push_str(prompt_tail);
++        out.push_str(buffer);
++        if end_row > cursor_row {
++            out.push_str(&format!("\x1b[{}A", end_row - cursor_row));
++        }
++        out.push('\r');
++        if cursor_col > 0 {
++            out.push_str(&format!("\x1b[{}C", cursor_col));
++        }
++        self.prev_cursor_row = cursor_row;
++        self.write(&out);
++    }
++
+     /// Read one key event and return its translated character stream.
+     /// `Ok(None)` marks the console EOF (the handle closed); non-key
+     /// records (focus, resize, menu) are drained.
+@@ -342,6 +411,7 @@ impl RawConsole {
+     pub fn enable(&mut self) {}
+     pub fn restore(&mut self) {}
+     pub fn write(&self, _text: &str) {}
++    pub fn redraw(&mut self, _prompt_tail: &str, _buffer: &str, _cursor: usize) {}
+     pub fn next_key(&mut self) -> std::io::Result<Option<Vec<char>>> {
+         Ok(None)
+     }
+diff --git a/src/script_driver.rs b/src/script_driver.rs
+index 8fa85e5..a37ec3d 100644
+--- a/src/script_driver.rs
++++ b/src/script_driver.rs
+@@ -7203,11 +7203,7 @@ pub fn run_interactive_stdin(executor: &mut Executor) -> i32 {
+             // the prompt twice per cycle. A preloaded buffer
+             // (operate-and-get-next) still needs its first paint.
+             if !st.buffer.is_empty() {
+-                con.write(&crate::console_readline::redraw_line(
+-                    &prompt_tail,
+-                    &st.buffer,
+-                    st.cursor,
+-                ));
++                con.redraw(&prompt_tail, &st.buffer, st.cursor);
+             }
+             let mut operate_next: Option<Option<usize>> = None;
+             let mut eof_now = false;
+@@ -7222,12 +7218,7 @@ pub fn run_interactive_stdin(executor: &mut Executor) -> i32 {
+                 for c in keys {
+                     match apply_edit_char(executor, &mut st, c) {
+                         EditOutcome::None => {
+-                            let frame = crate::console_readline::redraw_line(
+-                                &prompt_tail,
+-                                &st.buffer,
+-                                st.cursor,
+-                            );
+-                            con.write(&frame);
++                            con.redraw(&prompt_tail, &st.buffer, st.cursor);
+                         }
+                         EditOutcome::Eof => {
+                             eof_now = true;

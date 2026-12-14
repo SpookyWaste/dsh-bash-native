@@ -1,6 +1,6 @@
 # rubash 的补丁
 
-当前 pin 是 **v1.5.4**（`fc036484868d68805d7160016fff4d28fff0a49e`），生效五笔：`154-001`–`154-005`——这组与 v1.5.2 的文件逐字相同，只换了前缀：1.5.3 与 1.5.4 两次发版都没有动到这五笔的落点（`cd.rs` 因 #4089 的 anchor 重构多了一百多行，但补丁的上下文仍在原处）。第六笔 `150-004` 暂停在 `disabled/`（原因与恢复条件见该目录的 README），**不参与构建**，恢复时要按当时的 pin 重切。每一笔都带 `dsh-bash-native patch` 标记，`scripts/build-engine.mjs` 在应用后用 `git grep` 断言 `src/` 里能看到它——避免"diff 打上了但没人编译"。
+当前 pin 是 **v1.5.4**（`fc036484868d68805d7160016fff4d28fff0a49e`），生效六笔：`154-001`–`154-005` 与 `154-006`。前五笔与 v1.5.2 的文件逐字相同，只换了前缀：1.5.3 与 1.5.4 两次发版都没有动到这五笔的落点（`cd.rs` 因 #4089 的 anchor 重构多了一百多行，但补丁的上下文仍在原处）；`154-006` 是本 pin 新增的 Windows 控制台长行重绘补丁。暂停的 `150-004` 仍在 `disabled/`（原因与恢复条件见该目录的 README），**不参与构建**，恢复时要按当时的 pin 重切。每一笔都带 `dsh-bash-native patch` 标记，`scripts/build-engine.mjs` 在应用后用 `git grep` 断言 `src/` 里能看到它——避免"diff 打上了但没人编译"。
 
 ## 命名规则
 
@@ -15,7 +15,7 @@
 
 ### v1.5.4（当前，`154-*`）
 
-v1.5.4 上五笔**零重切**：逐笔 `git apply --check` 通过，落点与 v1.5.2 相同，所以本 pin 的文件就是同一组 diff 的改名。下表作用列沿用 v1.5.2 的措辞——行为在 v1.5.4 上未变（上游没有合入这五笔）。
+v1.5.4 上前五笔**零重切**：逐笔 `git apply --check` 通过，落点与 v1.5.2 相同，所以本 pin 的文件就是同一组 diff 的改名。下表作用列沿用 v1.5.2 的措辞——行为在 v1.5.4 上未变（上游没有合入这五笔）。`154-006` 是本 pin 新增的第六笔，针对 Windows 控制台的长行重绘。
 
 | 编号 | 作用 | 旧平面编号 |
 |---|---|---|
@@ -24,8 +24,9 @@ v1.5.4 上五笔**零重切**：逐笔 `git apply --check` 通过，落点与 v1
 | `154-003` | `uname`/`arch` 在 `PATH` 上没有程序时仍作答（MSYS 人设可达） | `0007` / `150-003` / `151-003` / `154-003` |
 | `154-004` | `command -v`/`type -P` 的答案保留可执行文件后缀（v1.5.4 仍剪掉 `.exe`，剪出的路径不是文件） | 新（v1.5.1 引入的显示形态）/ `151-004` / `154-004` |
 | `154-005` | 诊断前缀用读者名（`-c` 的名字操作数或 `bash`），不再落到按绝对路径启动时的引擎路径 | 新（1.5.1 让 `$0` 排在读者名之前）/ `151-005` / `154-005` |
+| `154-006` | Windows 控制台 raw 编辑：长行超过窗口宽度后，重绘先回到编辑行首行再清除/重写，不再把 prompt+缓冲逐键堆叠到下一行 | 新（本 pin） |
 
-第六笔 `150-004`（`chmod`/`mkfifo`）仍暂停在 `disabled/`，而且仍是按 v1.5.0 切的；恢复时先按当时的 pin 重切，见 `disabled/README.md`。
+暂停的 `150-004`（`chmod`/`mkfifo`）仍在 `disabled/`，而且仍是按 v1.5.0 切的；恢复时先按当时的 pin 重切，见 `disabled/README.md`。
 
 ### v1.5.2（历史，`152-*`，五笔文件与 `154-*` 逐字相同）
 
@@ -191,6 +192,20 @@ D:/.../engine/win32-x64/rubash.exe -c 'nosuchcmd'
 **验证**：`rubash.exe -c 'nosuchcmd'` → `bash: line 1:`；`-c 'nosuchcmd' custom` → `custom: line 1:`；全套 `npm test` 与语料（两份基线里的 `bash: line 1:` 记录因此保持原样）。
 
 **上游化**：按 issue 提交，标题是「诊断前缀把默认 argv[0] 的绝对路径当读者名」，附三组 `-c` 形状（无名字 / 有名字 / 绝对路径名字）与 1.5.0 的对照；建议上游给宿主一个「读者名用 persona 还是 argv[0]」的开关，或至少在文档里写明 D1 决策会让按绝对路径启动的嵌入式宿主在每条诊断里带上安装路径。
+
+## 154-006-conpty-long-line-redraw.patch
+
+**症状**：在 DSH 侧栏终端里输入一条长命令（prompt + 命令超过窗口宽度），每多输入一个字符就多出一整行 `rubash.exe-5.3# <命令>`，命令本身只执行一次；短命令正常。截图里同一条命令出现四遍，长 ASCII 命令可重复几十遍。PowerShell 在同一 PTY 中没有这个现象，所以问题在引擎的 Windows raw 控制台行编辑，不在 ConPTY、ACL runner 或终端组件。
+
+**根因**：`run_interactive_stdin` 在 `stdin_is_tty` 时走 `console_readline::RawConsole`，每收到一个 key 就调用 `redraw_line`。`redraw_line` 用 `\r` 回到行首，但 Windows 控制台把超过窗口宽度的编辑行折成多行后，`\r` 只回到**当前折行**的行首，不是整个编辑行的首行。于是从越过窗口宽度的那一个字符起，每次重绘都把 prompt+缓冲追加在下一行，命令本身仍然只执行一次。
+
+**改法**：`RawConsole` 记录窗口列数（`GetConsoleScreenBufferInfo` 的 `srWindow`）和上一次绘制的光标行（相对于编辑行首行）。新的 `redraw` 先上移 `prev_cursor_row` 行回到编辑行首行，`\r` + `\x1b[J` 清掉旧帧，写 prompt+buffer，再按显示宽度（`char_width` 的 CJK/组合字符表）把光标移到编辑点；`enable` 在每次新 prompt 时刷新列数并清零行状态。`script_driver` 的两个控制台重绘点改调 `con.redraw`，Unix tty 路径的 `redraw_line` 不动。
+
+**边界**：只改 Windows raw 控制台分支；管道/重定向和 Unix tty 路径不变。prompt 仍由原路径打印，`redraw` 只负责重绘；多行 PS1 的末行语义不变；窗口 resize 时下一次 `enable` 会刷新列数。`\x1b[J` 清掉编辑行以下的屏幕内容，这是编辑行位于屏幕底部时的正常行为。
+
+**验证**：在真实 ConPTY 里用修好的 `rubash-test.exe -i` 跑 `echo aaaa…`（128 个 a，窗口 93 列）与包含中文/emoji 的长命令：修复前重复约 40 次 / 4 次，修复后各只出现一次；长输出（250 个 b）仍正常换行；退格后执行 `echo hello` 也正常。`cargo build --release --locked` 通过；完整 `npm test` 与语料在构建后重跑。
+
+**上游化**：按 issue 提交，标题是「Windows ConPTY raw 编辑在长行越过窗口宽度后逐键堆叠 prompt」，附同一条 128 字符命令在 40/72/120 列下的原始 ConPTY 字节与 PowerShell 对照；上游若暂不处理，本 pin 保留这一笔。
 
 ## 150-004-file-commands-with-no-external-implementation.patch（暂停，文件在 `disabled/`；按 v1.5.0 切，未随 v1.5.1/v1.5.2/v1.5.4 重切）
 

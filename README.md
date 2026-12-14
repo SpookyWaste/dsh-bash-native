@@ -10,14 +10,14 @@
 
 <br>
 
-`适配三档权限策略` · `后台作业` · `支持持久化终端`
+`适配三档权限策略` · `后台作业` · `侧栏可见终端` · `桌面 PTY 兼容`
 
 <br>
 
 [![Listed on dsh-plugin.org](https://dsh-plugin.org/badges/listed.svg)](https://dsh-plugin.org/zh/plugins/spookywaste/dsh-bash-native)
 [![npm downloads](https://img.shields.io/npm/dm/dsh-bash-native.svg)](https://www.npmjs.com/package/dsh-bash-native)
 [![npm](https://img.shields.io/npm/v/dsh-bash-native?logo=npm&logoColor=white)](https://www.npmjs.com/package/dsh-bash-native)
-[![DSH](https://img.shields.io/badge/DSH-0.2.0%20--%200.3.0-blue)](https://github.com/deepseek-ai/deepseek-harness)
+[![DSH](https://img.shields.io/badge/DSH-0.2.1%20--%200.3.x-blue)](https://github.com/deepseek-ai/deepseek-harness)
 [![Powered by rubash](https://img.shields.io/badge/powered%20by-rubash-64CEF7)](https://github.com/unixwin/rubash)
 
 **中文** &nbsp;·&nbsp; [**English**](README.en.md)
@@ -78,6 +78,13 @@
 
 差距来自 **fork**：MSYS2 每次命令替换与子 shell 都要 fork 一个兼容层进程（约 8–10 ms），rubash 两样都做在进程内（每次约 0.04 ms），300 次就相差 2–3 秒。
 
+插件同时也在用补丁优化命令性能。为 `du` 命令添加的新补丁，优化了多文件的统计速度（见下）。
+
+| 树 | 旧（逐条目） | 补丁（枚举） |
+|---|---|---|
+| 20,000 文件 | 1.29 s | 45 ms |
+| 228k 文件 工作区 | >600 s | 3.2 s |
+
 ### 🧭 路径不会被“自动替换”
 
 Git Bash / MSYS2 把参数交给**原生**程序时会**猜**哪些像路径并改写（`/flag` → `C:/Program Files/Git/flag`，于是脚本和 agent 被迫记着 `MSYS_NO_PATHCONV=1`）；连数据位也一起改：用 MSYS 调原生 `awk.exe` 跑 `awk '/x/{print}'`，程序位到手是 `X:/{print}`，直接语法错误、进错路径。
@@ -105,7 +112,7 @@ https://github.com/SpookyWaste/dsh-bash-native
 
 重启后，在 **Settings → General** 里把 **Native Bash (Windows)** 设为默认 preset（或在会话里切过去）。
 
-> 持久化终端组件**默认关闭**，在插件管理中可以打开。见[持久终端组件](#持久终端组件)。
+> 可见终端组件**默认关闭**，在插件管理中打开（打开后需重启 DSH 生效）；它同时修复桌面版 `workspace-write` 下的终端启动。见[可见终端组件](#可见终端组件)。
 
 <table>
   <tbody>
@@ -115,35 +122,25 @@ https://github.com/SpookyWaste/dsh-bash-native
     </tr>
     <tr>
       <td><b>DSH</b></td>
-      <td><code>&gt;=0.2.0-rc.2 &lt;0.4.0-0</code>（0.2.0-rc.2 - 0.3.0-alpha.1 实测）</td>
+      <td><code>&gt;=0.1.7-rc.2 &lt;0.4.0-0</code>（0.2.0-rc.2 – 0.3.0-rc.2 实测）</td>
     </tr>
     <tr>
-      <td><b>持久终端组件</b></td>
-      <td>需要 DSH <code>&gt;=0.2.1-alpha.1</code>才能开启</td>
+      <td><b>可见终端组件</b></td>
+      <td><code>visible</code> 模式需要 DSH <code>&gt;=0.3.0-rc.1</code>；更早的版本自动回退 <code>legacy</code></td>
     </tr>
   </tbody>
 </table>
 
 ## 📝 Changelog
 
-- **0.3.1**：引擎由 `brush` 更换为 `rubash` ，修复多项已知缺陷，提供更好的原生 POSIX 兼容
-- **0.3.3**：引擎升级到 `rubash` 1.5.0——三笔补丁 `150-001`–`150-003`，旧补丁随上游合入退役
-- **0.3.5**：更新工具链`jaq`和 `findutils` 到最新 release 。为 `du` 命令添加新补丁，优化多文件的统计速度（见下）。
-- **0.3.6**：工具链 `coreutils` 升级到 0.13.0；`tail` 首块修复已由上游合入，旧补丁退役；`du` 的 Windows 枚举补丁按上游重构重切，lock 与工具链产物同步更新。
-- **0.3.7**：引擎升级到 `rubash` 1.5.1——三笔补丁按新 pin 重切为 `151-001`–`151-003`，新增 `151-004` 让 `command -v` 的答案保留可执行文件后缀、`151-005` 让诊断重新以读者名（`bash`/`-c` 的名字操作数）打头，而不是引擎安装路径.
-- **0.3.8**：引擎升级到 `rubash` 1.5.2——两天的收尾回归波（76 个提交、48 个 GNU 差分 issue）。五笔补丁保留.
-- **0.3.9**：引擎升级到 `rubash` 1.5.4——1.5.3 与 1.5.4 两轮。五笔补丁零重切，只换前缀。同时把 `rm` 的「末尾分隔符必须是目录」规则补进工具链（brush 时代 `0017` 的等价物），`rm -r file/` 不再随卷而异。
+完整更改历史见 [CHANGELOG.md](CHANGELOG.md)。
+
 - **0.4.0**：新增 `Native Bash (Windows, PTC)` 预设——跟随本机安装的 `ptc` 组合，工具全部从 `run_code` 程序里经生成的 SDK 调用，`bash` 仍跑在随包引擎上；DSH 兼容窗口扩到 `>=0.1.7-rc.2 <0.4.0-0`（0.3.0-alpha.1 实测）
-
-| 树 | 旧（逐条目） | 补丁（枚举） |
-|---|---|---|
-| 20,000 文件 | 1.29 s | 45 ms |
-| 228k 文件 工作区 | >600 s | 3.2 s |
-
+- **0.4.1–0.4.3**：终端组件升级为侧栏可见栈（agent 终端可旁观、接管、交还；侧栏新建终端默认原生 bash，默认关闭，四种 `mode`），并把 Windows 桌面 `workspace-write` 下的 ConPTY runner 兼容修复合并进同一组件；同时修复 `subprocess` / `terminalController` 的加载时序（HMR / 插件页开关不再误报缺失，DSH 0.3.0-rc.2 上 `auto` 不再因 controller 尚未激活而永久落到 `legacy`，侧栏 shell 配置在 controller 重载后自动恢复）；引擎补丁 154-006 修复 Windows 控制台长命令逐键重复打印 prompt 的问题。
 
 ## ⚙️ 引擎
 
-引擎是 **rubash**（[`unixwin/rubash`](https://github.com/unixwin/rubash)，Rust 写的 bash 5.3 兼容 shell，伟大无需多言），本仓库从源码构建它、按 `engine.lock.json` 里的 commit 应用五笔补丁，产物 `engine/win32-x64/rubash.exe`（约 16 MB）随包提交。
+引擎是 **rubash**（[`unixwin/rubash`](https://github.com/unixwin/rubash)，Rust 写的 bash 5.3 兼容 shell，伟大无需多言），本仓库从源码构建它、按 `engine.lock.json` 里的 commit 应用六笔补丁，产物 `engine/win32-x64/rubash.exe`（约 16 MB）随包提交。
 
 > 兼容 **MSYS 的 `uname -s` 身份**（`MSYS_NT-…`），所以脚本里按 MSYS 分支的逻辑也能成立；并发、取消与作业语义由引擎自己实现，跟 MSYS 运行时无关。
 
@@ -180,6 +177,10 @@ https://github.com/SpookyWaste/dsh-bash-native
       <td><code>154-005-diagnostics-name-the-reader-not-the-install-path</code></td>
       <td>诊断前缀用<b>读者名</b>：1.5.4 先查 <code>$0</code>，而本插件按绝对路径启动引擎，于是每条失败命令都以安装路径开头；这一笔让 <code>-c</code> 写进 <code>__RUBASH_SCRIPT_NAME</code> 的读者名（显式名字操作数或 <code>bash</code>）重新优先，回到 <code>bash: line 1:</code>。</td>
     </tr>
+    <tr>
+      <td><code>154-006-conpty-long-line-redraw</code></td>
+      <td>Windows 控制台的 raw 行编辑在命令超过窗口宽度后，原实现只用 <code>\r</code> 回行首；控制台把长行折成多行后，<code>\r</code> 只回到当前折行行首，于是每个后续按键都把 prompt 和缓冲追加一遍（命令本身仍只执行一次）。这一笔记录窗口列数与上一帧光标行，重绘前回到编辑行首行、清掉旧帧再写新帧，长命令不再重复显示。</td>
+    </tr>
   </tbody>
 </table>
 
@@ -212,31 +213,41 @@ https://github.com/SpookyWaste/dsh-bash-native
   <tbody>
     <tr>
       <td><b>Native Bash (Windows)</b><br><sub>id <code>bash-native</code>，order 5</sub></td>
-      <td>读本机 harness 那条线的 <code>standard</code> 并只换 shell 面：每次调用都是全新的 <code>bash</code>，文件、作业、委派等全套工具跟着那一版上游走</td>
+      <td>读本机 harness 的 <code>standard</code> 预设并只换 shell 面：每次调用都是全新的 <code>bash</code>，文件、作业、委派等全套工具跟着上游走</td>
       <td>日常使用</td>
     </tr>
     <tr>
       <td><b>Native Bash (Windows, minimal)</b><br><sub>id <code>bash-native-minimal</code>，order 6</sub></td>
-      <td>读本机那条线的 <code>minimal</code> 并只换 shell 面：一个 persona 与一个持久 bash。</td>
+      <td>读本机 <code>minimal</code> 预设并只换 shell 面：一个 persona 与一个持久 bash。</td>
       <td>只要一个 shell 的轻量会话</td>
     </tr>
     <tr>
       <td><b>Native Bash (Windows, PTC)</b><br><sub>id <code>bash-native-ptc</code>，order 7</sub></td>
-      <td>读本机那条线的 <code>ptc</code> 并只换 shell 面：所有工具从 <code>run_code</code> 程序里经生成的 SDK 调用，<code>bash</code> 跑在这个引擎上</td>
+      <td>读本机 <code>ptc</code> 预设并只换 shell 面：所有工具从 <code>run_code</code> 程序里经生成的 SDK 调用，<code>bash</code> 跑在这个引擎上</td>
       <td>想在 PTC 模式里用原生 bash</td>
     </tr>
   </tbody>
 </table>
 
-## 📟 持久终端组件
+## 📟 可见终端组件
 
-插件页面里 `dsh-bash-native` 提供**两个可分别开关的组件**：`dsh-bash-native/presets`（三个预设，默认开）与 `dsh-bash-native/terminal`（提供 6 个交互式持久终端工具，默认关）。
+插件提供**两个可分别开关的组件**：`dsh-bash-native/presets`（三个预设，默认开）与可见终端组件 `dsh-bash-native/terminal`（默认关）。
+<p align="center">
+  <img src="img/example1.jpg" width="60%">
+</p>
+组件开启后，在侧栏中，可以旁观 Agent 操作，或输入命令取得控制权，点击按钮交还给 Agent。也可以在侧栏中创建原生终端，
+
+>由用户创建的终端具有完整权限，因此agent只能读，不能操作。
 
 <p align="center">
-  <img src="img/example1.jpg" width="50%">
+  <img src="img/example2.jpg" width="60%">
 </p>
 
-该组件和内置的 **持久终端**（@deepseek-ai/dsh-experimental-terminal-bundle）注册同名工具，不能~~也不需要~~同时开启。 （`tool "terminal_open" is already registered`）
+> **和官方持久终端的关系。** 非 compat 模式下，两者注册六个同名工具，不能~~也不需要~~与 `@deepseek-ai/dsh-experimental-terminal-bundle` 同时开启。
+
+如果只想修官方 bundle 的桌面启动问题，不需要rubash可见终端，把本组件的 `mode` 设为 `compat` 再打开即可；这时它不注册工具，所以不会冲突（在 profile 补丁里把该行的 `config` 设为 `{ mode: compat }`；patch 会整段替换该行 config）。
+
+完整说明、模式与配置见 [terminal/README.md](terminal/README.md)。
 
 ---
 

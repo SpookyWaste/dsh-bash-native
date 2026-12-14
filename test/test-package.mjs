@@ -140,6 +140,8 @@ try {
       "cordis.patch.yml",
       "README.md",
       "README.en.md",
+      "CHANGELOG.md",
+      "CHANGELOG.en.md",
       "LICENSE",
       "overlays/single-agent-bash-native.yml",
       "engine.lock.json",
@@ -151,15 +153,23 @@ try {
       "lib/presets.js",
       "lib/preset-data.js",
       "lib/preset-source.js",
+      "lib/terminal.js",
+      "lib/desktop-pty.js",
+      "lib/desktop-pty-bridge.js",
+      "lib/host-packages.js",
       "lib/types/index.d.ts",
       "lib/types/presets.d.ts",
       "lib/types/preset-source.d.ts",
       "lib/types/terminal.d.ts",
+      "lib/types/desktop-pty.d.ts",
+      "lib/types/host-packages.d.ts",
       // The Plugins page reads a component's display text from `<entry name>/locale/<lang>.json`, so a
       // dropped file shows up as the component losing its title and description in the GUI rather than
       // as anything the host reports.
       "terminal/locale/en.json",
       "terminal/locale/zh.json",
+      "terminal/README.md",
+      "terminal/README.en.md",
       "presets/locale/en.json",
       "presets/locale/zh.json",
     ];

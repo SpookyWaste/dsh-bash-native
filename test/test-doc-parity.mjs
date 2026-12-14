@@ -1,6 +1,6 @@
-// The Chinese documents are the source of truth. The root README is the one document published in both
-// languages, and its English copy is brought back into line before a release — so the alignment check is
-// a release-time gate rather than something every `npm test` has to satisfy.
+// The Chinese documents are the source of truth. The published READMEs and the changelog are kept in both
+// languages, and their English copies are brought back into line before a release — so the alignment check
+// is a release-time gate rather than something every `npm test` has to satisfy.
 //
 // Where it runs, it defends the mirror's structure: same line count, every heading, table, list item and
 // blank line at the same line number, and the same number of columns in every table row. It deliberately
@@ -8,8 +8,7 @@
 // aligned, not that it is machine-generated from the Chinese one.
 //
 // `docs/` holds local working notes rather than tracked documents — `.gitignore` keeps the whole directory
-// out of the repository and out of the package — and they are Chinese-only now, so the root README is the
-// only pair left to keep in sync.
+// out of the repository and out of the package — and they are Chinese-only now.
 
 import assert from 'node:assert/strict'
 import { existsSync, readFileSync } from 'node:fs'
@@ -21,11 +20,13 @@ const root = dirname(dirname(fileURLToPath(import.meta.url)))
 /**
  * Every document pair this repository keeps in sync.
  *
- * Only the READMEs are tracked: `docs/` is Chinese-only working notes, and the English half of the README
- * is the only English document that ships in the package.
+ * `docs/` is Chinese-only working notes; the root README, the component README and the changelog are the
+ * documents that ship in both languages.
  */
 const PAIRS = [
   ['README.md', 'README.en.md'],
+  ['terminal/README.md', 'terminal/README.en.md'],
+  ['CHANGELOG.md', 'CHANGELOG.en.md'],
 ]
 
 if (!process.argv.includes('--release')) {

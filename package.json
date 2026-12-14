@@ -1,7 +1,7 @@
 {
   "name": "dsh-bash-native",
-  "version": "0.4.0",
-  "description": "dsh-bash-native: a Windows-native POSIX bash executor for the DSH shell seam, with engine resolution and DSH's three-tier file sandbox honored.",
+  "version": "0.4.3",
+  "description": "dsh-bash-native: a Windows-native POSIX bash executor for the DSH shell seam, with visible sidebar terminals, engine resolution and DSH's three-tier file sandbox honored.",
   "keywords": [
     "dsh",
     "dsh-plugin",
@@ -9,7 +9,9 @@
     "bash",
     "windows",
     "rubash",
-    "sandbox"
+    "sandbox",
+    "terminal",
+    "sidebar"
   ],
   "type": "module",
   "main": "lib/index.js",
@@ -60,7 +62,9 @@
   "peerDependencies": {
     "@deepseek-ai/dsh-terminal": ">=0.1.7-rc.2 <0.4.0-0",
     "@deepseek-ai/dsh-terminal-bash": ">=0.1.7-rc.2 <0.4.0-0",
-    "@deepseek-ai/dsh-tool-terminal": ">=0.1.7-rc.2 <0.4.0-0"
+    "@deepseek-ai/dsh-tool-terminal": ">=0.1.7-rc.2 <0.4.0-0",
+    "@deepseek-ai/dsh-terminal-panel": ">=0.1.7-rc.2 <0.4.0-0",
+    "@deepseek-ai/dsh-api-terminal-controller": ">=0.1.7-rc.2 <0.4.0-0"
   },
   "devDependencies": {
     "@deepseek-ai/cordis": "^4.0.1",
@@ -103,8 +107,18 @@
     "toolchain",
     "README.md",
     "README.en.md",
+    "CHANGELOG.md",
+    "CHANGELOG.en.md",
     "LICENSE",
     "cordis.patch.yml",
     "bin/clean-state.mjs"
-  ]
+  ],
+  "peerDependenciesMeta": {
+    "@deepseek-ai/dsh-terminal-panel": {
+      "optional": true
+    },
+    "@deepseek-ai/dsh-api-terminal-controller": {
+      "optional": true
+    }
+  }
 }

@@ -1,6 +1,6 @@
 {
   "meta": {
-    "title": "使用此插件 bash 的持久化终端",
-    "description": "六个面向模型的持久 PTY 工具，带所有者隔离与通用后台作业集成，基于本插件的 bash 引擎。"
+    "title": "可见终端（侧栏）与桌面 PTY 兼容",
+    "description": "把 agent 的持久终端放进侧栏标签：可旁观、接管和交还；侧栏新建终端默认使用本插件的原生 bash 与工具链。另含 Windows 桌面版 workspace-write 下的 ConPTY 沙箱桥，默认关闭，只在本组件开启时生效。"
   }
 }

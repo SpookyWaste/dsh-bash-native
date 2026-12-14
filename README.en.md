@@ -10,14 +10,14 @@
 
 <br>
 
-`Follows the three-tier file policy` · `Background jobs` · `Persistent terminals`
+`Follows the three-tier file policy` · `Background jobs` · `Visible sidebar terminals` · `Desktop PTY compatibility`
 
 <br>
 
 [![Listed on dsh-plugin.org](https://dsh-plugin.org/badges/listed.svg)](https://dsh-plugin.org/zh/plugins/spookywaste/dsh-bash-native)
 [![npm downloads](https://img.shields.io/npm/dm/dsh-bash-native.svg)](https://www.npmjs.com/package/dsh-bash-native)
 [![npm](https://img.shields.io/npm/v/dsh-bash-native?logo=npm&logoColor=white)](https://www.npmjs.com/package/dsh-bash-native)
-[![DSH](https://img.shields.io/badge/DSH-0.2.0%20--%200.3.0-blue)](https://github.com/deepseek-ai/deepseek-harness)
+[![DSH](https://img.shields.io/badge/DSH-0.2.1%20--%200.3.x-blue)](https://github.com/deepseek-ai/deepseek-harness)
 [![Powered by rubash](https://img.shields.io/badge/powered%20by-rubash-64CEF7)](https://github.com/unixwin/rubash)
 
 [**中文**](README.md) &nbsp;·&nbsp; **English**
@@ -78,6 +78,13 @@ The same scripts on the same machine (Windows 11 / x64), minimum of five runs ea
 
 The gap comes from **fork**: every command substitution and subshell under MSYS2 forks an emulation-layer process (about 8–10 ms), while rubash keeps both in-process (about 0.04 ms each), which is two to three seconds over 300 runs.
 
+The plugin also uses patches to speed up commands. A new patch for `du` speeds up accounting across many files (below).
+
+| Tree | Before (per entry) | Patched (enumeration) |
+|---|---|---|
+| 20,000 files | 1.29 s | 45 ms |
+| 228k-file workspace | >600 s | 3.2 s |
+
 ### 🧭 Paths are not silently rewritten
 
 Git Bash / MSYS2 **guesses** which arguments look like paths when it hands them to a **native** program and rewrites them (`/flag` becomes `C:/Program Files/Git/flag`, so scripts and agents have to remember `MSYS_NO_PATHCONV=1`); data words are rewritten too: run `awk '/x/{print}'` through MSYS against a native `awk.exe` and the program word arrives as `X:/{print}`, a syntax error and the wrong path.
@@ -105,7 +112,7 @@ https://github.com/SpookyWaste/dsh-bash-native
 
 After a restart, set **Native Bash (Windows)** as the default preset under **Settings → General** (or switch to it inside a session).
 
-> The persistent-terminal component is **off by default**; turn it on in the plugin manager. See [the persistent-terminal component](#-persistent-terminal-component).
+> The visible-terminal component is **off by default**; turn it on in the plugin manager (restart DSH for it to take effect). It also fixes terminal launches under `workspace-write` on Desktop. See [the visible-terminal component](#-visible-terminal-component).
 
 <table>
   <tbody>
@@ -115,35 +122,25 @@ After a restart, set **Native Bash (Windows)** as the default preset under **Set
     </tr>
     <tr>
       <td><b>DSH</b></td>
-      <td><code>&gt;=0.2.0-rc.2 &lt;0.4.0-0</code> (0.2.0-rc.2 - 0.3.0-alpha.1 tested)</td>
+      <td><code>&gt;=0.1.7-rc.2 &lt;0.4.0-0</code> (0.2.0-rc.2 – 0.3.0-rc.2 tested)</td>
     </tr>
     <tr>
-      <td><b>Persistent-terminal component</b></td>
-      <td>Needs DSH <code>&gt;=0.2.1-alpha.1</code> to be enabled</td>
+      <td><b>Visible-terminal component</b></td>
+      <td><code>visible</code> mode needs DSH <code>&gt;=0.3.0-rc.1</code>; earlier lines fall back to <code>legacy</code></td>
     </tr>
   </tbody>
 </table>
 
 ## 📝 Changelog
 
-- **0.3.1**: the engine moved from `brush` to `rubash`, fixing a list of known defects and offering better native POSIX compatibility
-- **0.3.3**: the engine moved to `rubash` 1.5.0 — three patches `150-001`–`150-003`; the old patches were retired with upstream merges
-- **0.3.5**: `jaq` and `findutils` on the toolchain moved to their latest releases, and a new `du` patch speeds up accounting across many files (below).
-- **0.3.6**: the toolchain's `coreutils` moved to 0.13.0; the first-block `tail` fix is upstream now, so that patch is retired; the `du` Windows-enumeration patch was re-cut against the upstream refactor, and the lock and packaged toolchain were refreshed.
-- **0.3.7**: the engine moved to `rubash` 1.5.1 — the three patches were re-cut as `151-001`–`151-003`, and two new ones: `151-004` keeps the executable suffix on `command -v` answers, `151-005` makes diagnostics lead with the reader name (`bash` or the `-c` name operand) instead of the engine's install path.
-- **0.3.8**: the engine moved to `rubash` 1.5.2 — the two-day follow-up wave (76 commits, 48 GNU-differential issues). The five patches stay.
-- **0.3.9**: the engine moved to `rubash` 1.5.4 — the 1.5.3 and 1.5.4 waves. The five patches needed no re-cut, only a prefix change. It also restores the `rm` rule that a trailing separator has to name a directory (the equivalent of the retired brush `0017`), so `rm -r file/` no longer depends on the volume.
+See [CHANGELOG.en.md](CHANGELOG.en.md) for the full change history.
+
 - **0.4.0**: adds the `Native Bash (Windows, PTC)` preset, which follows the installed `ptc` composition — every tool is reached from a `run_code` program through the generated SDK, with `bash` still on the bundled engine. The DSH window widens to `>=0.1.7-rc.2 <0.4.0-0` (measured on 0.3.0-alpha.1).
-
-| Tree | Before (per entry) | Patched (enumeration) |
-|---|---|---|
-| 20,000 files | 1.29 s | 45 ms |
-| 228k-file workspace | >600 s | 3.2 s |
-
+- **0.4.1–0.4.3**: the terminal component becomes the visible sidebar stack (agent terminals can be watched, taken over and handed back; the sidebar's new terminal defaults to native bash, off by default with four `mode` values), and the Windows desktop `workspace-write` ConPTY runner fix ships in the same component; it also fixes the `subprocess` / `terminalController` load ordering (HMR and plugin toggles no longer report a missing dependency, `auto` no longer permanently falls back to `legacy` on DSH 0.3.0-rc.2 because the controller was not active yet, and the sidebar shell profile recovers after a controller reload); engine patch 154-006 stops the Windows console from repainting a long command's prompt once per keystroke.
 
 ## ⚙️ Engine
 
-The engine is **rubash** ([`unixwin/rubash`](https://github.com/unixwin/rubash), a bash-5.3-compatible shell written in Rust, its greatness speaks for itself). This repository builds it from source, applies five patches (`154-001`–`154-005`) at the commit pinned in `engine.lock.json`, and ships the result as `engine/win32-x64/rubash.exe` (about 16 MB).
+The engine is **rubash** ([`unixwin/rubash`](https://github.com/unixwin/rubash), a bash-5.3-compatible shell written in Rust, its greatness speaks for itself). This repository builds it from source, applies six patches (`154-001`–`154-006`) at the commit pinned in `engine.lock.json`, and ships the result as `engine/win32-x64/rubash.exe` (about 16 MB).
 
 > Compatible with the **MSYS `uname -s` identity** (`MSYS_NT-…`), so scripts that branch on MSYS keep working; concurrency, cancellation and job semantics are the engine's own and depend on no MSYS runtime.
 
@@ -179,6 +176,10 @@ The engine is **rubash** ([`unixwin/rubash`](https://github.com/unixwin/rubash),
     <tr>
       <td><code>154-005-diagnostics-name-the-reader-not-the-install-path</code></td>
       <td>Diagnostics lead with the <b>reader name</b>: 1.5.4 consults <code>$0</code> first, and this plugin spawns the engine by absolute path, so every failed command started with the install path; this patch gives the reader name <code>-c</code> writes into <code>__RUBASH_SCRIPT_NAME</code> (the explicit name operand, or <code>bash</code>) precedence again, back to <code>bash: line 1:</code>.</td>
+    </tr>
+    <tr>
+      <td><code>154-006-conpty-long-line-redraw</code></td>
+      <td>After a command passed the window width, the Windows console's raw line editor used only <code>\r</code> to return to the start of the line; because the console wraps a long line into several rows, <code>\r</code> returns only to the start of the <i>current</i> wrapped row, so every later keystroke appended the prompt and buffer again (the command itself still ran once). This patch tracks the window width and the previous cursor row, moves back to the edit line's first row, clears the old frame and writes the new one, so a long command is no longer shown repeatedly.</td>
     </tr>
   </tbody>
 </table>
@@ -228,15 +229,25 @@ The engine is **rubash** ([`unixwin/rubash`](https://github.com/unixwin/rubash),
   </tbody>
 </table>
 
-## 📟 Persistent-terminal component
+## 📟 Visible terminal component
 
-On the plugins page `dsh-bash-native` offers **two independently switchable components**: `dsh-bash-native/presets` (the three presets, on by default) and `dsh-bash-native/terminal` (six interactive persistent-terminal tools, off by default).
+The plugin offers **two independently switchable components**: `dsh-bash-native/presets` (the three presets, on by default) and the visible terminal component `dsh-bash-native/terminal` (off by default).
+<p align="center">
+  <img src="img/example1.jpg" width="60%">
+</p>
+With the component on, you can watch the Agent work in the sidebar, type a command to take control, and click the button to hand it back. You can also create a native terminal in the sidebar.
+
+>A terminal created by the user has full permissions, so the agent can only read it and cannot operate it.
 
 <p align="center">
-  <img src="img/example1.jpg" width="50%">
+  <img src="img/example2.jpg" width="60%">
 </p>
 
-This component and the built-in **persistent terminal** (@deepseek-ai/dsh-experimental-terminal-bundle) register the same tool names, so they cannot ~~and need not~~ be enabled together. (`tool "terminal_open" is already registered`)
+> **Relationship to the built-in persistent terminals.** Outside `compat` mode, both register the same six tool names, so they cannot ~~or need not~~ be enabled together with `@deepseek-ai/dsh-experimental-terminal-bundle`.
+
+If you only want to fix the built-in bundle's desktop startup and do not need the rubash visible terminal, set this component's `mode` to `compat` and turn it on; it then registers no tools and does not conflict (in a profile patch set this row's `config` to `{ mode: compat }`; a patch replaces the row's whole config).
+
+The full description, modes and configuration are in [terminal/README.en.md](terminal/README.en.md).
 
 ---
 
