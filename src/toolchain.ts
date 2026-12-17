@@ -47,10 +47,9 @@ export const TOOLCHAIN_COMMANDS = [
  * Names in the toolchain directory worth naming in the contract, beyond {@link TOOLCHAIN_COMMANDS}.
  *
  * These are the programs this engine has no equivalent for, which is what a toolchain is for here: a
- * terminal check, a detacher, a priority setter, uptime and host id, a path validator, the findutils
- * database pair (`updatedb --localpaths=… --output=…`, then `locate --database=…`, measured on this
- * machine), and a grep implementation that needs no regular-expression dialect translation. Each is only
- * rendered when the probe found it, so the list cannot claim a program that is not there.
+ * terminal check, a detacher, a priority setter, uptime and host id, a path validator, and a grep
+ * implementation that needs no regular-expression dialect translation. Each is only rendered when the
+ * probe found it, so the list cannot claim a program that is not there.
  *
  * `stdbuf` is deliberately absent: uutils' implementation loads a companion `libstdbuf` library at run
  * time, this build produces none, and the installed `stdbuf` therefore fails with "External libstdbuf not
@@ -63,8 +62,6 @@ export const NOTABLE_ADDITIONS = [
   'uptime',
   'hostid',
   'pathchk',
-  'locate',
-  'updatedb',
 ] as const
 
 /**

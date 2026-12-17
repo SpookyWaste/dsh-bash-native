@@ -1,7 +1,7 @@
 {
   "version": 1,
   "target": "x86_64-pc-windows-msvc",
-  "note": "Pins for the toolchain this plugin puts ahead of the Windows PATH. `wild-stub` replaces the `wild` crate in every source: uutils reads its arguments through `uucore`, which uses `wild` to emulate Unix glob expansion, and that emulation corrupts arguments a POSIX shell has already resolved (see patches/wild-stub/src/lib.rs). `scripts/build-toolchain.mjs` publishes every name the components provide — the multi-call coreutils binary is hard-linked under all of its applets — because `find -exec`, `xargs` and `timeout` start a program and a builtin is not a file. Only `stdbuf` is withheld (this build produces no `libstdbuf` for it), and only the names `src/toolchain.ts` has no equivalent for are advertised: the rest are installed and never named. `packaged` records what was shipped inside the npm package: `scripts/pack-toolchain.mjs` copies the distinct binaries into `toolchain/win32-x64/` with a manifest naming every command each one provides, so an install needs neither Rust nor Go. `src/toolchain-artifact.ts` verifies those files against that manifest before anything runs. `uucoreErrno` marks the components whose messages have to name the OS error code when a file effect is refused: the plugin that runs them classifies a refusal by matching stderr, and the code is the only part of that message which does not depend on the host language. `coreutils` carries `uucore` in-repo and is patched by `patches/toolchain/coreutils/0002-keep-the-os-error-code.patch`; `findutils`, `grep` and `sed` resolve it from the registry, so `scripts/uucore-override.mjs` vendors the resolved version into the build cache, applies `patches/uucore/0001-keep-the-os-error-code.patch` to that copy and points `[patch.crates-io]` at it.",
+  "note": "Pins for the toolchain this plugin puts ahead of the Windows PATH. `wild-stub` replaces the `wild` crate in every source: uutils reads its arguments through `uucore`, which uses `wild` to emulate Unix glob expansion, and that emulation corrupts arguments a POSIX shell has already resolved (see patches/wild-stub/src/lib.rs). `scripts/build-toolchain.mjs` publishes every name the components provide, except `stdbuf` (this build produces no `libstdbuf` for it) and the names a component's `skip` list excludes — the multi-call coreutils binary is hard-linked under all of its applets — because `find -exec`, `xargs` and `timeout` start a program and a builtin is not a file. Only the names `src/toolchain.ts` has no equivalent for are advertised: the rest are installed and never named. `packaged` records what was shipped inside the npm package: `scripts/pack-toolchain.mjs` copies the distinct binaries into `toolchain/win32-x64/` with a manifest naming every command each one provides, so an install needs neither Rust nor Go. `src/toolchain-artifact.ts` verifies those files against that manifest before anything runs. `uucoreErrno` marks the components whose messages have to name the OS error code when a file effect is refused: the plugin that runs them classifies a refusal by matching stderr, and the code is the only part of that message which does not depend on the host language. `coreutils` carries `uucore` in-repo and is patched by `patches/toolchain/coreutils/0002-keep-the-os-error-code.patch`; `findutils`, `grep` and `sed` resolve it from the registry, so `scripts/uucore-override.mjs` vendors the resolved version into the build cache, applies `patches/uucore/0001-keep-the-os-error-code.patch` to that copy and points `[patch.crates-io]` at it.",
   "wildStub": "patches/wild-stub",
   "sources": [
     {
@@ -21,9 +21,11 @@
       "tag": "0.11.0",
       "features": [],
       "skip": [
-        "testing-commandline"
+        "testing-commandline",
+        "locate",
+        "updatedb"
       ],
-      "why": "`find`, `xargs`, and `locate`. `testing-commandline` is a test helper the workspace also builds; it is not a command, so it stays out of the tools directory. 0.11.0 is the first release whose `locate`/`updatedb` default to a Windows database path (`C:\\ProgramData\\locatedb`) with the platform path separator, so the two names this bundle advertises work out of the box instead of needing `--database`; the same release moves `xargs` input splitting, `find -printf`/`-ls`/`-newerXt` and the two `xargs`/`find` entry points, which is why both patches under `patches/toolchain/findutils` were re-cut for it.",
+      "why": "`find` and `xargs` are packaged. `testing-commandline` is a test helper the workspace also builds; it is not a command. `locate` and `updatedb` are skipped too: on Windows the whole-disk filename database has little use for workspace-scoped agent work, and Kaspersky flagged the packaged `updatedb.exe` build as a trojan; the two commands are a pair, so `locate` goes with it. 0.11.0 moves `xargs` input splitting, `find -printf`/`-ls`/`-newerXt` and the two `xargs`/`find` entry points, which is why both patches under `patches/toolchain/findutils` were re-cut for it.",
       "pathAlias": true,
       "uucoreErrno": true
     },
@@ -88,10 +90,10 @@
   ],
   "packaged": {
     "path": "toolchain/win32-x64/manifest.json",
-    "sha256": "19434ff52544c623a46939669c338708457d2635be8c8db256ef84c4a0ad016a",
-    "bytes": 5979,
-    "files": 14,
-    "names": 101,
-    "bytesTotal": 37080064
+    "sha256": "c42d4acc0e7952dc09a96476b5723c50f2d72c41633321827bf32dbd40586fc8",
+    "bytes": 5317,
+    "files": 12,
+    "names": 99,
+    "bytesTotal": 32309760
   }
 }

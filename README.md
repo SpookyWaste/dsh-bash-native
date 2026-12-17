@@ -122,7 +122,7 @@ https://github.com/SpookyWaste/dsh-bash-native
     </tr>
     <tr>
       <td><b>DSH</b></td>
-      <td><code>&gt;=0.1.7-rc.2 &lt;0.4.0-0</code>（0.2.0-rc.2 – 0.3.0-rc.2 实测）</td>
+      <td><code>&gt;=0.1.7-rc.2 &lt;0.4.0-0</code>（0.2.0-rc.2 – 0.3.0-rc.3 实测）</td>
     </tr>
     <tr>
       <td><b>可见终端组件</b></td>
@@ -137,6 +137,7 @@ https://github.com/SpookyWaste/dsh-bash-native
 
 - **0.4.0**：新增 `Native Bash (Windows, PTC)` 预设——跟随本机安装的 `ptc` 组合，工具全部从 `run_code` 程序里经生成的 SDK 调用，`bash` 仍跑在随包引擎上；DSH 兼容窗口扩到 `>=0.1.7-rc.2 <0.4.0-0`（0.3.0-alpha.1 实测）
 - **0.4.1–0.4.3**：终端组件升级为侧栏可见栈（agent 终端可旁观、接管、交还；侧栏新建终端默认原生 bash，默认关闭，四种 `mode`），并把 Windows 桌面 `workspace-write` 下的 ConPTY runner 兼容修复合并进同一组件；同时修复 `subprocess` / `terminalController` 的加载时序（HMR / 插件页开关不再误报缺失，DSH 0.3.0-rc.2 上 `auto` 不再因 controller 尚未激活而永久落到 `legacy`，侧栏 shell 配置在 controller 重载后自动恢复）；引擎补丁 154-006 修复 Windows 控制台长命令逐键重复打印 prompt 的问题。
+- **0.4.4**：Windows 工具链移除 `locate` 与 `updatedb` 及对应随包二进制。它们在以工作区为中心的任务中很少用到，且随包的 `updatedb.exe` 易被判为木马；`find`、`xargs` 保留。
 
 ## ⚙️ 引擎
 
@@ -297,7 +298,7 @@ https://github.com/SpookyWaste/dsh-bash-native
     <tr>
       <td><code>verifyArtifacts</code></td>
       <td><code>'stamped'</code></td>
-      <td>校验力度：<code>stamped</code> 只在产物或运行副本的 size/mtime 变化时重新哈希；<code>always</code> 每次解析都哈希（引擎 16 MB、工具链 37 MB）</td>
+      <td>校验力度：<code>stamped</code> 只在产物或运行副本的 size/mtime 变化时重新哈希；<code>always</code> 每次解析都哈希（引擎 16 MB、工具链 32 MB）</td>
     </tr>
   </tbody>
 </table>
@@ -309,13 +310,13 @@ https://github.com/SpookyWaste/dsh-bash-native
 **工具链随包分发，装完即用。**
 
 <details open>
-<summary><b>📚 101 个名字，公布其中 20 个</b></summary>
+<summary><b>📚 99 个名字，公布其中 18 个</b></summary>
 
 <br>
 
 | 类别 | 内容 |
 |---|---|
-| **公布**（20） | `grep`、`sed`、`awk`、`jq`、`find`、`xargs`、`diff`、`cmp`、`which`、`timeout`、`stat`、`ps`，以及 `tty`、`nohup`、`nice`、`uptime`、`hostid`、`pathchk`、`locate`、`updatedb` |
+| **公布**（18） | `grep`、`sed`、`awk`、`jq`、`find`、`xargs`、`diff`、`cmp`、`which`、`timeout`、`stat`、`ps`，以及 `tty`、`nohup`、`nice`、`uptime`、`hostid`、`pathchk` |
 | **只装不公布**（81） | uutils `coreutils` 的 88 个程序（`cat`、`ls`、`rm`、`cp`、`head`、`tail`、`wc`、`sort`、`seq` 等——引擎不再自带这些），以及 shell 内建要用的程序形态 `echo`、`printf`、`pwd`、`test`、`true`、`false`、`kill` |
 
 </details>
@@ -360,7 +361,7 @@ https://github.com/SpookyWaste/dsh-bash-native
 | 目录 | 谁写的 | 大小 | 删掉会怎样 |
 |---|---|:---:|---|
 | `shim/<摘要>/` | 每次解析 | 引擎大小（同卷硬链接时约 0） | 下次解析重建 |
-| `toolchain/<摘要>/` | 每次解析 | 约 36 MB（同卷硬链接时约 0） | 下次解析重建 |
+| `toolchain/<摘要>/` | 每次解析 | 约 31 MB（同卷硬链接时约 0） | 下次解析重建 |
 | `verified/` | 每次校验 | 几十 KB | 只会多一次哈希 |
 
 显式清理（**停掉 DSH 之后**运行）：

@@ -6,16 +6,16 @@
  * either absent or — for `find`, `timeout` and `convert` — the unrelated Windows programs of the same
  * name, so an install that cannot build one from source was never "install and use". It ships as the
  * distinct binaries minus their hard links (`toolchain/win32-x64/*.exe`) plus a manifest naming every
- * command each one provides, because 104 published names are only 15 files. It is not run from the package
+ * command each one provides, because 99 published names are only 12 files. It is not run from the package
  * itself: a `PATH` directory belongs in per-user state rather than in `node_modules`, so the files are
  * verified against the manifest, materialized under `%LOCALAPPDATA%`, and the published names are created
  * there.
  *
- * Two costs were removed from that description. The 15 files are hard links to the packaged ones whenever
- * the volume allows it, which is the normal `$DSH_HOME` install — 15 files that share their bytes cost no
+ * Two costs were removed from that description. The 12 files are hard links to the packaged ones whenever
+ * the volume allows it, which is the normal `$DSH_HOME` install — 12 files that share their bytes cost no
  * copy at all — and a copy otherwise. And verification is stamped: a stamp records the identity of every
  * packaged file and of every materialized one, so a resolution that finds them all unchanged skips the
- * 76 MB of hashing that reading both sides used to cost.
+ * 65 MB of hashing that reading both sides used to cost.
  *
  * The cache is content-addressed by the manifest's own digest, so a rebuilt package lands in a new
  * directory, and it is never pruned: another live process may still be running the previous toolchain.
@@ -74,7 +74,7 @@ export interface ToolchainManifest {
  * Every file is verified against the manifest before anything is materialized, and the materialized copies
  * are hashed after they are written, so a truncated download, a tampered binary or a half-written cache is
  * refused rather than probed as "this command is missing". The published names are recreated as hard links,
- * which is why 104 commands cost the 15 files' bytes and not 104 copies of them, and the files themselves
+ * which is why 99 commands cost the 12 files' bytes and not 99 copies of them, and the files themselves
  * are hard links to the package's own bytes whenever the volume allows it (a copy otherwise). With the
  * default `stamped` verification all of that reading is skipped while the stamp's recorded identities still
  * match; `always` re-hashes.

@@ -122,7 +122,7 @@ After a restart, set **Native Bash (Windows)** as the default preset under **Set
     </tr>
     <tr>
       <td><b>DSH</b></td>
-      <td><code>&gt;=0.1.7-rc.2 &lt;0.4.0-0</code> (0.2.0-rc.2 – 0.3.0-rc.2 tested)</td>
+      <td><code>&gt;=0.1.7-rc.2 &lt;0.4.0-0</code> (0.2.0-rc.2 – 0.3.0-rc.3 tested)</td>
     </tr>
     <tr>
       <td><b>Visible-terminal component</b></td>
@@ -137,6 +137,7 @@ See [CHANGELOG.en.md](CHANGELOG.en.md) for the full change history.
 
 - **0.4.0**: adds the `Native Bash (Windows, PTC)` preset, which follows the installed `ptc` composition — every tool is reached from a `run_code` program through the generated SDK, with `bash` still on the bundled engine. The DSH window widens to `>=0.1.7-rc.2 <0.4.0-0` (measured on 0.3.0-alpha.1).
 - **0.4.1–0.4.3**: the terminal component becomes the visible sidebar stack (agent terminals can be watched, taken over and handed back; the sidebar's new terminal defaults to native bash, off by default with four `mode` values), and the Windows desktop `workspace-write` ConPTY runner fix ships in the same component; it also fixes the `subprocess` / `terminalController` load ordering (HMR and plugin toggles no longer report a missing dependency, `auto` no longer permanently falls back to `legacy` on DSH 0.3.0-rc.2 because the controller was not active yet, and the sidebar shell profile recovers after a controller reload); engine patch 154-006 stops the Windows console from repainting a long command's prompt once per keystroke.
+- **0.4.4**: the Windows toolchain drops `locate` and `updatedb` and their packaged binaries. Both are rarely useful in workspace-scoped tasks, and the packaged `updatedb.exe` is easily flagged as a trojan; `find` and `xargs` stay.
 
 ## ⚙️ Engine
 
@@ -297,7 +298,7 @@ The full description, modes and configuration are in [terminal/README.en.md](ter
     <tr>
       <td><code>verifyArtifacts</code></td>
       <td><code>'stamped'</code></td>
-      <td>Verification strength: <code>stamped</code> re-hashes only when the artifact's or the runtime copy's size/mtime changed; <code>always</code> hashes on every resolution (16 MB engine, 37 MB toolchain)</td>
+      <td>Verification strength: <code>stamped</code> re-hashes only when the artifact's or the runtime copy's size/mtime changed; <code>always</code> hashes on every resolution (16 MB engine, 32 MB toolchain)</td>
     </tr>
   </tbody>
 </table>
@@ -309,13 +310,13 @@ The full description, modes and configuration are in [terminal/README.en.md](ter
 **The toolchain ships with the package and works after install.**
 
 <details open>
-<summary><b>📚 101 names, 20 of them advertised</b></summary>
+<summary><b>📚 99 names, 18 of them advertised</b></summary>
 
 <br>
 
 | Kind | Contents |
 |---|---|
-| **Advertised** (20) | `grep`, `sed`, `awk`, `jq`, `find`, `xargs`, `diff`, `cmp`, `which`, `timeout`, `stat`, `ps`, plus `tty`, `nohup`, `nice`, `uptime`, `hostid`, `pathchk`, `locate`, `updatedb` |
+| **Advertised** (18) | `grep`, `sed`, `awk`, `jq`, `find`, `xargs`, `diff`, `cmp`, `which`, `timeout`, `stat`, `ps`, plus `tty`, `nohup`, `nice`, `uptime`, `hostid`, `pathchk` |
 | **Installed, not advertised** (81) | The 88 programs of uutils `coreutils` (`cat`, `ls`, `rm`, `cp`, `head`, `tail`, `wc`, `sort`, `seq`, …: the engine no longer bundles them), plus the program form of the shell builtins `echo`, `printf`, `pwd`, `test`, `true`, `false`, `kill` |
 
 </details>
@@ -360,7 +361,7 @@ The runtime state lives under `%LOCALAPPDATA%\dsh-bash-native` and is **content-
 | Directory | Written by | Size | If deleted |
 |---|---|:---:|---|
 | `shim/<digest>/` | every resolution | the engine's size (about 0 with a hard link on the same volume) | recreated on the next resolution |
-| `toolchain/<digest>/` | every resolution | about 36 MB (about 0 with hard links on the same volume) | recreated on the next resolution |
+| `toolchain/<digest>/` | every resolution | about 31 MB (about 0 with hard links on the same volume) | recreated on the next resolution |
 | `verified/` | every verification | tens of KB | one extra hash, nothing else |
 
 To clean up explicitly (run it with **DSH stopped**):

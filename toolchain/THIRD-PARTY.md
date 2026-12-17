@@ -7,7 +7,7 @@ and the command names it publishes; `src/toolchain-artifact.ts` verifies those h
 | Component | Version | Licence | Source | Files | Names |
 | --- | --- | --- | --- | --- | --- |
 | `coreutils` | 0.13.0 | MIT | https://github.com/uutils/coreutils | `coreutils.exe` | 88 |
-| `findutils` | 0.11.0 | MIT | https://github.com/uutils/findutils | `find.exe`, `locate.exe`, `updatedb.exe`, `xargs.exe` | 4 |
+| `findutils` | 0.11.0 | MIT | https://github.com/uutils/findutils | `find.exe`, `xargs.exe` | 2 |
 | `goawk` | v1.32.0 | MIT | https://github.com/benhoyt/goawk | `awk.exe` | 1 |
 | `grep` | 0.2.0 | MIT | https://github.com/uutils/grep | `grep.exe` | 1 |
 | `jaq` | v3.1.2 | MIT | https://github.com/01mf02/jaq | `jq.exe` | 1 |

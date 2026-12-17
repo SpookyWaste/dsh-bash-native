@@ -174,18 +174,6 @@
       ]
     },
     {
-      "file": "locate.exe",
-      "sha256": "6178490961f57fe69c8b5364128e50eb3bc472283c709498fb3ca7b1eed7007b",
-      "bytes": 1076224,
-      "component": "findutils",
-      "version": "0.11.0",
-      "license": "MIT",
-      "source": "https://github.com/uutils/findutils",
-      "names": [
-        "locate"
-      ]
-    },
-    {
       "file": "ps.exe",
       "sha256": "b0047f6e2b1e053d2b262398ac4bf8a95abb0f20a6a15fd69383fe13c3899ff7",
       "bytes": 273408,
@@ -219,18 +207,6 @@
       "source": "in-repo (posix-extra)",
       "names": [
         "stat"
-      ]
-    },
-    {
-      "file": "updatedb.exe",
-      "sha256": "0e1abd221753a3843c6a88213cb20d6b6aa68853c823673a376c1bebe28b1a06",
-      "bytes": 3694080,
-      "component": "findutils",
-      "version": "0.11.0",
-      "license": "MIT",
-      "source": "https://github.com/uutils/findutils",
-      "names": [
-        "updatedb"
       ]
     },
     {

@@ -1,8 +1,8 @@
 // Packages the toolchain this repository builds, so an install works without Rust or Go.
 //
-// `scripts/build-toolchain.mjs` publishes 104 names out of 15 distinct binaries, because a multi-call
+// `scripts/build-toolchain.mjs` publishes 99 names out of 12 distinct binaries, because a multi-call
 // binary answers to every name it is asked by. Copying that directory into the package would store the
-// same bytes 104 times, so the packaged form keeps the files once and records the mapping in a manifest:
+// same bytes 99 times, so the packaged form keeps the files once and records the mapping in a manifest:
 // `toolchain/win32-x64/<file>.exe` plus `manifest.json`, which names every command each file provides.
 // `src/toolchain-artifact.ts` verifies the files against that manifest, copies them outside the DSH
 // workspace and recreates the published names there as hard links.

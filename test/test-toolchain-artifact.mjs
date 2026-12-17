@@ -321,7 +321,7 @@ const prepare = (fs, options = {}) =>
 }
 
 // 13. The packaged files are linked into the cache rather than copied, which is what makes the farm cost
-// 15 links instead of 38 MB.
+// a few links instead of tens of megabytes.
 {
   const fs = packaged();
   const prepared = prepare(fs);

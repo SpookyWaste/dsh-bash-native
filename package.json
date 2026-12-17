@@ -1,6 +1,6 @@
 {
   "name": "dsh-bash-native",
-  "version": "0.4.3",
+  "version": "0.4.4",
   "description": "dsh-bash-native: a Windows-native POSIX bash executor for the DSH shell seam, with visible sidebar terminals, engine resolution and DSH's three-tier file sandbox honored.",
   "keywords": [
     "dsh",

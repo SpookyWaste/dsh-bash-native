@@ -73,7 +73,7 @@ export interface BashNativeFields {
      *
      * `stamped` (the default) hashes the packaged artifacts once and afterwards compares the size and
      * modification time a stamp recorded for them, which is what a session stops paying per executor
-     * instance (measured: 31 MB of hashing for the engine and 76 MB for the toolchain, about 120 ms).
+     * instance (the engine and both sides of the toolchain amount to tens of megabytes of hashing).
      * Anything that rewrites an artifact — a rebuild, `npm install`, a `git checkout`, an editor — changes
      * one of those two facts and brings the full hash back, and `always` re-hashes on every resolution for
      * deployments that will not accept that trade.

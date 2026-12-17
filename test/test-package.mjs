@@ -256,6 +256,17 @@ try {
   );
   const toolchain = preparePackagedToolchain({ packageRoot: packageRoot(), env });
   check("the packaged toolchain materializes outside the package", "ready" in toolchain && !toolchain.ready.startsWith(pkg) && existsSync(toolchain.ready));
+  const packagedToolchain = JSON.parse(readFileSync(join(pkg, "toolchain", "win32-x64", "manifest.json"), "utf8"));
+  const packagedNames = packagedToolchain.files.flatMap((entry) => entry.names);
+  const retiredFiles = ["locate.exe", "updatedb.exe"].filter(
+    (name) => files.includes(`toolchain/win32-x64/${name}`) || packagedToolchain.files.some((entry) => entry.file === name),
+  );
+  check("the packaged toolchain carries neither locate nor updatedb", packagedNames.includes("locate") === false && packagedNames.includes("updatedb") === false && retiredFiles.length === 0, `still present: ${retiredFiles.join(", ")}`);
+  check("the packaged toolchain keeps find and xargs", packagedNames.includes("find") && packagedNames.includes("xargs"), packagedNames.join(", "));
+  check(
+    "the prepared toolchain publishes neither locate nor updatedb",
+    "ready" in toolchain && existsSync(join(toolchain.ready, "find.exe")) && existsSync(join(toolchain.ready, "xargs.exe")) && existsSync(join(toolchain.ready, "locate.exe")) === false && existsSync(join(toolchain.ready, "updatedb.exe")) === false,
+  );
   const shimDir = prepareShellNames({ engine: engine.ready, sha256: engine.sha256, env });
   check("bash and sh are prepared as hard links to the verified engine", shimDir.length > 0 && existsSync(join(shimDir, "bash.exe")) && existsSync(join(shimDir, "sh.exe")));
   check("a second preparation reuses the names", prepareShellNames({ engine: engine.ready, sha256: engine.sha256, env }) === shimDir);

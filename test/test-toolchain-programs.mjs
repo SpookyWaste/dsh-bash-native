@@ -47,8 +47,6 @@ const INVOCATIONS = {
   uptime: "uptime | wc -l",
   hostid: "hostid | wc -l",
   pathchk: "pathchk .; echo rc=$?",
-  locate: "locate --version 2>&1 | head -1",
-  updatedb: "updatedb --help 2>&1 | head -1",
 };
 
 /** A program that cannot start says one of these; anything else is the program's own answer. */

@@ -31,16 +31,15 @@ export declare const TOOLCHAIN_COMMANDS: readonly ['grep', 'sed', 'awk', 'jq', '
  * Names in the toolchain directory worth naming in the contract, beyond {@link TOOLCHAIN_COMMANDS}.
  *
  * These are the programs this engine has no equivalent for, which is what a toolchain is for here: a
- * terminal check, a detacher, a priority setter, uptime and host id, a path validator, the findutils
- * database pair (`updatedb --localpaths=… --output=…`, then `locate --database=…`, measured on this
- * machine), and a grep implementation that needs no regular-expression dialect translation. Each is only
- * rendered when the probe found it, so the list cannot claim a program that is not there.
+ * terminal check, a detacher, a priority setter, uptime and host id, a path validator, and a grep
+ * implementation that needs no regular-expression dialect translation. Each is only rendered when the
+ * probe found it, so the list cannot claim a program that is not there.
  *
  * `stdbuf` is deliberately absent: uutils' implementation loads a companion `libstdbuf` library at run
  * time, this build produces none, and the installed `stdbuf` therefore fails with "External libstdbuf not
  * found" — measured, so it is not advertised.
  */
-export declare const NOTABLE_ADDITIONS: readonly ['tty', 'nohup', 'nice', 'uptime', 'hostid', 'pathchk', 'locate', 'updatedb'];
+export declare const NOTABLE_ADDITIONS: readonly ['tty', 'nohup', 'nice', 'uptime', 'hostid', 'pathchk'];
 /**
  * `uname` and `arch` are answered inside the engine process, and this build keeps answering them when no
  * program of that name resolves (engine patch 154-003). A toolchain copy would be a second opinion about which
