@@ -1,8 +1,8 @@
 diff --git a/src/executor/builtin_diag.rs b/src/executor/builtin_diag.rs
-index fc4a1c1..88967cc 100644
+index 54bb2a1..83a7a5f 100644
 --- a/src/executor/builtin_diag.rs
 +++ b/src/executor/builtin_diag.rs
-@@ -206,6 +206,14 @@ pub(crate) fn error_report_name(
+@@ -205,6 +205,14 @@ pub(crate) fn error_report_name(
      if let Some(name) = file_name.as_ref().filter(|name| !name.is_empty()) {
          return name.clone();
      }
@@ -17,17 +17,17 @@ index fc4a1c1..88967cc 100644
      // rubash#3355: same presence-based $0 step as
      // Executor::error_report_name_with_file — GNU error.c:90-120
      // get_name_for_error stops at dollar_vars[0] itself, so a
-diff --git a/src/executor/public_accessors.rs b/src/executor/public_accessors.rs
-index 098dc16..c84afcc 100644
---- a/src/executor/public_accessors.rs
-+++ b/src/executor/public_accessors.rs
-@@ -3764,6 +3764,21 @@ impl Executor {
+diff --git a/src/executor/public_accessors/diag_prefixes.rs b/src/executor/public_accessors/diag_prefixes.rs
+index 0956c74..71ddc16 100644
+--- a/src/executor/public_accessors/diag_prefixes.rs
++++ b/src/executor/public_accessors/diag_prefixes.rs
+@@ -161,6 +161,21 @@ impl Executor {
          if let Some(name) = file_name.as_ref().filter(|name| !name.is_empty()) {
              return name.clone();
          }
 +        // dsh-bash-native patch: the invocation's reader name outranks `$0`. A `-c` invocation seeds
 +        // `__RUBASH_SCRIPT_NAME` with the caller's name operand, or `bash` when none was given
-+        // (invocation.rs), and v1.5.0 answered that name here; v1.5.1 reaches `$0` first, and this
++        // (main.rs / invocation.rs), and v1.5.0 answered that name here; v1.5.1 reaches `$0` first, and this
 +        // deployment spawns the engine by absolute path, so every diagnostic would carry the install
 +        // path (`D:\...\rubash.exe: line 1: ...`) where a bash reports `bash: line 1: ...`. An explicit
 +        // `-c` name operand still names the diagnostic, and a script/sourced file is answered by
@@ -44,10 +44,10 @@ index 098dc16..c84afcc 100644
          // dollar_vars[0] itself — it is always a non-NULL string, so a
          // present-but-empty $0 (empty argv[0]) IS the verdict and the
 diff --git a/src/invocation.rs b/src/invocation.rs
-index 0fb181e..c6d5aa4 100644
+index 25e8322..5d4277e 100644
 --- a/src/invocation.rs
 +++ b/src/invocation.rs
-@@ -521,19 +521,9 @@ impl ShellInvocation {
+@@ -520,19 +520,9 @@ impl ShellInvocation {
              // PROGRAM. Internal respawns (coproc / async `&` children)
              // carry the parent's script name through init.rs — GNU's
              // forked subshell keeps $0, so do not clobber it here.
@@ -71,10 +71,10 @@ index 0fb181e..c6d5aa4 100644
          if self.command.is_some() {
              executor.set_env("__RUBASH_IS_C", "1");
 diff --git a/src/main.rs b/src/main.rs
-index acfa96f..212195e 100644
+index 473e780..d157b98 100644
 --- a/src/main.rs
 +++ b/src/main.rs
-@@ -1078,19 +1078,13 @@ fn run_args(
+@@ -1178,19 +1178,13 @@ fn run_args(
                          // the carrier absent so the $0 arm owns the
                          // prolog (BASH_SOURCE[0] is empty for -c in
                          // GNU too).

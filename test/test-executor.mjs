@@ -358,8 +358,8 @@ function makeExecutor({ bashPath = ENGINE, config = {}, ...contextOptions } = {}
   assert.equal(
     text,
     [
-      "This session's `bash` tool is GNU bash 5.3-compatible, running natively on Windows with no MSYS runtime; use bash syntax.",
-      'Pass paths in POSIX form (`/c/Users/...`, `/tmp/...`): the shell resolves them and hands every command a native spelling. Use `$VAR` names such as `$TMP`.',
+      "This session's `bash` tool is GNU bash 5.3-compatible, running natively on Windows; use bash syntax.",
+      'Pass POSIX paths (`/c/Users/...`, `/tmp/...`) to shell commands, and Windows paths (`C:\\Users\\...`) to harness tool arguments such as `workdir` `read`.',
     ].join("\n"),
     "the contract is exactly those two sentences",
   );

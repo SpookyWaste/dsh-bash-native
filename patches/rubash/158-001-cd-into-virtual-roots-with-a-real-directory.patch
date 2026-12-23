@@ -1,11 +1,11 @@
 diff --git a/src/builtins/cd.rs b/src/builtins/cd.rs
-index 508adbb..ab2f602 100644
+index 7ee39a2..1903cfd 100644
 --- a/src/builtins/cd.rs
 +++ b/src/builtins/cd.rs
-@@ -288,6 +288,21 @@ where
-             set_shell_env(env_vars, "PWD", shell_pwd_display_path(&logical_dir));
+@@ -346,6 +346,21 @@ where
+             set_shell_env(env_vars, "PWD", shell_pwd_display_path(logical_dir));
          }
-         refresh_dirstack_top(env_vars, cwd, &shell_pwd_display_path(&logical_dir));
+         refresh_dirstack_top(env_vars, cwd, &shell_pwd_display_path(logical_dir));
 +        // dsh-bash-native patch: the bridge writes the logical state and stops, so the session cwd
 +        // stays in whatever directory the shell came from. For a name that has a REAL directory
 +        // behind it — the virtual-root layer maps `/tmp` onto the temp root and `/home` onto the
@@ -21,6 +21,6 @@ index 508adbb..ab2f602 100644
 +            *cwd = crate::executor::path::canonicalize_native(&target.path)
 +                .unwrap_or_else(|_| target.path.clone());
 +        }
-         *logical_cwd = Some(shell_pwd_display_path(&logical_dir));
+         *logical_cwd = Some(shell_pwd_display_path(logical_dir));
          env_vars.insert("__RUBASH_PHYSICAL_PWD".to_string(), logical_dir.to_string());
          match target.print {

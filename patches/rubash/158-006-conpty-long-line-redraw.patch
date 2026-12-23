@@ -1,5 +1,5 @@
 diff --git a/src/console_readline.rs b/src/console_readline.rs
-index acd178e..0292f1a 100644
+index 2a2b55b..82d5b4e 100644
 --- a/src/console_readline.rs
 +++ b/src/console_readline.rs
 @@ -23,7 +23,8 @@
@@ -70,7 +70,7 @@ index acd178e..0292f1a 100644
      }
  
      /// Restore the console's original mode — run before every accepted
-@@ -251,6 +282,44 @@ impl RawConsole {
+@@ -251,6 +282,54 @@ impl RawConsole {
          let _ = err.flush();
      }
  
@@ -112,22 +112,33 @@ index acd178e..0292f1a 100644
 +        self.write(&out);
 +    }
 +
++    /// dsh-bash-native patch: the edit line restarts on the cursor's current row.
++    /// Call after writing a block below the edit line — the completion match list
++    /// goes out as `\r\n{list}\r\n`, which leaves the cursor on the row beneath
++    /// the list, and GNU readline reprints the line there. The next `redraw` must
++    /// then start from the current row instead of climbing back to the first row
++    /// of the previous frame (which now lies inside the list).
++    pub fn restart_edit_line(&mut self) {
++        self.prev_cursor_row = 0;
++    }
++
      /// Read one key event and return its translated character stream.
      /// `Ok(None)` marks the console EOF (the handle closed); non-key
      /// records (focus, resize, menu) are drained.
-@@ -342,6 +411,7 @@ impl RawConsole {
+@@ -342,6 +421,8 @@ impl RawConsole {
      pub fn enable(&mut self) {}
      pub fn restore(&mut self) {}
      pub fn write(&self, _text: &str) {}
 +    pub fn redraw(&mut self, _prompt_tail: &str, _buffer: &str, _cursor: usize) {}
++    pub fn restart_edit_line(&mut self) {}
      pub fn next_key(&mut self) -> std::io::Result<Option<Vec<char>>> {
          Ok(None)
      }
 diff --git a/src/script_driver.rs b/src/script_driver.rs
-index 8fa85e5..a37ec3d 100644
+index 0b78c3d..c19af94 100644
 --- a/src/script_driver.rs
 +++ b/src/script_driver.rs
-@@ -7203,11 +7203,7 @@ pub fn run_interactive_stdin(executor: &mut Executor) -> i32 {
+@@ -7262,11 +7262,7 @@ pub fn run_interactive_stdin(executor: &mut Executor) -> i32 {
              // the prompt twice per cycle. A preloaded buffer
              // (operate-and-get-next) still needs its first paint.
              if !st.buffer.is_empty() {
@@ -140,10 +151,15 @@ index 8fa85e5..a37ec3d 100644
              }
              let mut operate_next: Option<Option<usize>> = None;
              let mut eof_now = false;
-@@ -7222,12 +7218,7 @@ pub fn run_interactive_stdin(executor: &mut Executor) -> i32 {
-                 for c in keys {
-                     match apply_edit_char(executor, &mut st, c) {
+@@ -7283,13 +7279,12 @@ pub fn run_interactive_stdin(executor: &mut Executor) -> i32 {
                          EditOutcome::None => {
+                             if let Some(display) = st.completion_display.take() {
+                                 con.write(&format!("\r\n{display}\r\n"));
++                                // dsh-bash-native patch: the match list moved the cursor below
++                                // the edit line, and the line restarts on the current row, so
++                                // the repaint below must not climb back to the previous first row.
++                                con.restart_edit_line();
+                             }
 -                            let frame = crate::console_readline::redraw_line(
 -                                &prompt_tail,
 -                                &st.buffer,

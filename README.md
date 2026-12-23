@@ -122,7 +122,7 @@ https://github.com/SpookyWaste/dsh-bash-native
     </tr>
     <tr>
       <td><b>DSH</b></td>
-      <td><code>&gt;=0.1.7-rc.2 &lt;0.4.0-0</code>（0.2.0-rc.2 – 0.3.0-rc.3 实测）</td>
+      <td><code>&gt;=0.1.7-rc.2 &lt;0.4.0-0</code>（0.2.0-rc.2 – 0.3.0-rc.4 实测）</td>
     </tr>
     <tr>
       <td><b>可见终端组件</b></td>
@@ -138,10 +138,11 @@ https://github.com/SpookyWaste/dsh-bash-native
 - **0.4.0**：新增 `Native Bash (Windows, PTC)` 预设——跟随本机安装的 `ptc` 组合，工具全部从 `run_code` 程序里经生成的 SDK 调用，`bash` 仍跑在随包引擎上；DSH 兼容窗口扩到 `>=0.1.7-rc.2 <0.4.0-0`（0.3.0-alpha.1 实测）
 - **0.4.1–0.4.3**：终端组件升级为侧栏可见栈（agent 终端可旁观、接管、交还；侧栏新建终端默认原生 bash，默认关闭，四种 `mode`），并把 Windows 桌面 `workspace-write` 下的 ConPTY runner 兼容修复合并进同一组件；同时修复 `subprocess` / `terminalController` 的加载时序（HMR / 插件页开关不再误报缺失，DSH 0.3.0-rc.2 上 `auto` 不再因 controller 尚未激活而永久落到 `legacy`，侧栏 shell 配置在 controller 重载后自动恢复）；引擎补丁 154-006 修复 Windows 控制台长命令逐键重复打印 prompt 的问题。
 - **0.4.4**：Windows 工具链移除 `locate` 与 `updatedb` 及对应随包二进制。它们在以工作区为中心的任务中很少用到，且随包的 `updatedb.exe` 易被判为木马；`find`、`xargs` 保留。
+- **0.4.5**：引擎升级到 `rubash` 1.5.8。`158-001`、`158-005`、`158-006` 按 v1.5.8 重切（clippy 借用清理、`public_accessors.rs` 拆分、补全列表加入 raw 控制台的重绘路径）。随 1.5.8 带来的 Windows 修复：`/dev/tty` 无控制终端时返回 ENXIO 而不再挂起读取、Windows 路径里的反斜杠保持字面、`BASH_SOURCE` 保留完整路径、深目录下经 junction 别名启动外部程序、fifo 打开语义按 GNU 处理、`$(<file)` 去引号、herestring 引号移除，以及一轮每命令性能优化。精简并修改了插件注入的两句提示词，避免harness 工具也使用 POSIX 路径。
 
 ## ⚙️ 引擎
 
-引擎是 **rubash**（[`unixwin/rubash`](https://github.com/unixwin/rubash)，Rust 写的 bash 5.3 兼容 shell，伟大无需多言），本仓库从源码构建它、按 `engine.lock.json` 里的 commit 应用六笔补丁，产物 `engine/win32-x64/rubash.exe`（约 16 MB）随包提交。
+引擎是 **rubash**（[`unixwin/rubash`](https://github.com/unixwin/rubash)，Rust 写的 bash 5.3 兼容 shell，伟大无需多言，当前 pin v1.5.8），本仓库从源码构建它、按 `engine.lock.json` 里的 commit 应用六笔补丁，产物 `engine/win32-x64/rubash.exe`（约 16 MB）随包提交。
 
 > 兼容 **MSYS 的 `uname -s` 身份**（`MSYS_NT-…`），所以脚本里按 MSYS 分支的逻辑也能成立；并发、取消与作业语义由引擎自己实现，跟 MSYS 运行时无关。
 
@@ -159,28 +160,28 @@ https://github.com/SpookyWaste/dsh-bash-native
   </thead>
   <tbody>
     <tr>
-      <td><code>154-001-cd-into-virtual-roots-with-a-real-directory</code></td>
-      <td><code>cd</code> 进 <code>/tmp</code> 这类<b>背后有真实目录</b>的虚拟根时，把<b>会话 cwd</b> 也一起移动(1.5.4 里 cwd 是会话状态，不再是进程 cwd）：原来只改 <code>PWD</code> 就返回，于是 <code>pwd</code> 报新目录、相对操作数与子进程却还在旧目录。<code>PWD</code>、<code>pwd -P</code>、<code>DIRSTACK</code> 仍然显示 <code>/tmp</code>；<code>/usr</code>、<code>/etc</code>、<code>/bin</code> 没有目录可去，<code>/</code> 没有唯一目标，这四个名字保持只改逻辑状态。</td>
+      <td><code>158-001-cd-into-virtual-roots-with-a-real-directory</code></td>
+      <td><code>cd</code> 进 <code>/tmp</code> 这类<b>背后有真实目录</b>的虚拟根时，把<b>会话 cwd</b> 也一起移动(1.5.8 里 cwd 是会话状态，不再是进程 cwd）：原来只改 <code>PWD</code> 就返回，于是 <code>pwd</code> 报新目录、相对操作数与子进程却还在旧目录。<code>PWD</code>、<code>pwd -P</code>、<code>DIRSTACK</code> 仍然显示 <code>/tmp</code>；<code>/usr</code>、<code>/etc</code>、<code>/bin</code> 没有目录可去，<code>/</code> 没有唯一目标，这四个名字保持只改逻辑状态。</td>
     </tr>
     <tr>
-      <td><code>154-002-default-a-unset-locale-family-to-utf-8-on-windows</code></td>
-      <td>没设 <code>LC_ALL</code>/<code>LC_CTYPE</code>/<code>LANG</code> 时，Windows 上默认按 UTF-8 字符语义：<code>${#中文}</code> 是 2、<code>[[:alpha:]]</code> 认 CJK、<code>${v:0:2}</code> 切两个字符。1.5.4 把空的 locale 族解释成 C locale（按字节），这条把它改回 1.4.3 的默认；显式写 <code>LC_ALL=C</code> 仍然按字节。</td>
+      <td><code>158-002-default-a-unset-locale-family-to-utf-8-on-windows</code></td>
+      <td>没设 <code>LC_ALL</code>/<code>LC_CTYPE</code>/<code>LANG</code> 时，Windows 上默认按 UTF-8 字符语义：<code>${#中文}</code> 是 2、<code>[[:alpha:]]</code> 认 CJK、<code>${v:0:2}</code> 切两个字符。1.5.8 把空的 locale 族解释成 C locale（按字节），这条把它改回 1.4.3 的默认；显式写 <code>LC_ALL=C</code> 仍然按字节。</td>
     </tr>
     <tr>
-      <td><code>154-003-identity-tools-answer-without-a-path-program</code></td>
-      <td><code>PATH</code> 上没有 <code>uname</code>/<code>arch</code> 程序时仍由引擎作答（MSYS 人设）：1.5.4 的进程内仿真要先解析到程序，否则让位给一次必然失败的 spawn。可解析的一侧不变——<code>PATH</code> 上的同名脚本仍然会运行。</td>
+      <td><code>158-003-identity-tools-answer-without-a-path-program</code></td>
+      <td><code>PATH</code> 上没有 <code>uname</code>/<code>arch</code> 程序时仍由引擎作答（MSYS 人设）：1.5.8 的进程内仿真要先解析到程序，否则让位给一次必然失败的 spawn。可解析的一侧不变——<code>PATH</code> 上的同名脚本仍然会运行。</td>
     </tr>
     <tr>
-      <td><code>154-004-command-lookup-names-the-real-file</code></td>
-      <td><code>command -v</code>/<code>type -P</code> 的答案保留真实文件名：1.5.4 为模仿 Git Bash 的显示会剪掉探测到的 <code>.exe</code>，但本部署的 <code>PATH</code> 上只有 <code>&lt;name&gt;.exe</code>，剪出来的路径不是文件，<code>cp "$(command -v grep)" x</code> 这类惯用式会失败。</td>
+      <td><code>158-004-command-lookup-names-the-real-file</code></td>
+      <td><code>command -v</code>/<code>type -P</code> 的答案保留真实文件名：1.5.8 为模仿 Git Bash 的显示会剪掉探测到的 <code>.exe</code>，但本部署的 <code>PATH</code> 上只有 <code>&lt;name&gt;.exe</code>，剪出来的路径不是文件，<code>cp "$(command -v grep)" x</code> 这类惯用式会失败。</td>
     </tr>
     <tr>
-      <td><code>154-005-diagnostics-name-the-reader-not-the-install-path</code></td>
-      <td>诊断前缀用<b>读者名</b>：1.5.4 先查 <code>$0</code>，而本插件按绝对路径启动引擎，于是每条失败命令都以安装路径开头；这一笔让 <code>-c</code> 写进 <code>__RUBASH_SCRIPT_NAME</code> 的读者名（显式名字操作数或 <code>bash</code>）重新优先，回到 <code>bash: line 1:</code>。</td>
+      <td><code>158-005-diagnostics-name-the-reader-not-the-install-path</code></td>
+      <td>诊断前缀用<b>读者名</b>：1.5.8 先查 <code>$0</code>，而本插件按绝对路径启动引擎，于是每条失败命令都以安装路径开头；这一笔让 <code>-c</code> 写进 <code>__RUBASH_SCRIPT_NAME</code> 的读者名（显式名字操作数或 <code>bash</code>）重新优先，回到 <code>bash: line 1:</code>。</td>
     </tr>
     <tr>
-      <td><code>154-006-conpty-long-line-redraw</code></td>
-      <td>Windows 控制台的 raw 行编辑在命令超过窗口宽度后，原实现只用 <code>\r</code> 回行首；控制台把长行折成多行后，<code>\r</code> 只回到当前折行行首，于是每个后续按键都把 prompt 和缓冲追加一遍（命令本身仍只执行一次）。这一笔记录窗口列数与上一帧光标行，重绘前回到编辑行首行、清掉旧帧再写新帧，长命令不再重复显示。</td>
+      <td><code>158-006-conpty-long-line-redraw</code></td>
+      <td>Windows 控制台的 raw 行编辑在命令超过窗口宽度后，原实现只用 <code>\r</code> 回行首；控制台把长行折成多行后，<code>\r</code> 只回到当前折行行首，于是每个后续按键都把 prompt 和缓冲追加一遍（命令本身仍只执行一次）。这一笔记录窗口列数与上一帧光标行，重绘前回到编辑行首行、清掉旧帧再写新帧，长命令不再重复显示；TAB 补全的匹配列表写在编辑行下方后，编辑行从当前行重新开始。</td>
     </tr>
   </tbody>
 </table>

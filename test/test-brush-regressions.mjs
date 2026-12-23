@@ -88,7 +88,7 @@ function shell(id, script, files, options = {}) {
   pass("0002/0004/0009: /tmp and /c aliases hold for the shell and for child arguments");
 }
 
-// engine 154-001 — `cd` into a virtual root that has a real directory behind it. The bridge writes PWD and stops,
+// engine 158-001 — `cd` into a virtual root that has a real directory behind it. The bridge writes PWD and stops,
 // so the session cwd stayed in the previous directory: relative operands then failed while `pwd` reported
 // `/tmp`. The display value is expected to stay `/tmp`, so both halves are asserted.
 {
@@ -97,7 +97,7 @@ function shell(id, script, files, options = {}) {
   assert.equal(moved.stdout, "/tmp\n/tmp\nalias", "cd /tmp moves the process and keeps reporting the virtual name");
   const dir = shell("cd-into-tmp-dir", "cd /tmp && ls -d . >/dev/null && echo ok");
   assert.equal(dir.stdout, "ok", "cd /tmp leaves the shell in a directory it can list");
-  pass("engine 154-001: cd into a virtual root with a real directory behind it moves the session cwd");
+  pass("engine 158-001: cd into a virtual root with a real directory behind it moves the session cwd");
 }
 
 // 0003 — an ERR trap fires in the scope that set it.
@@ -279,7 +279,7 @@ function shell(id, script, files, options = {}) {
 // POSIX-correct outcome this engine can reach yet, and each run is bounded so a change in the surrounding
 // facts shows up in the log without hanging the suite.
 {
-  // `pushd`/`popd` are further behind `cd` than patch 154-001 covers: they record the target on the directory
+  // `pushd`/`popd` are further behind `cd` than patch 158-001 covers: they record the target on the directory
   // stack and in PWD, and 1.5.0 moves the session cwd for the bridged names, but `popd`, `pwd -P` and the
   // general path still disagree with GNU. `pwd -P` reads the session cwd, so the pair of lines shows the
   // split directly.
@@ -310,6 +310,25 @@ function shell(id, script, files, options = {}) {
 // harness decodes the environment as UTF-8, so the behaviour is covered upstream (it was engine patch `143-002`) and by
 // `docs/research.md` §72 instead of by a case that cannot be built here.
 note("0018: an undecodable environment entry is not stageable through this harness");
+
+// Quoted brace groups are literal, and cost nothing to skip — rubash v1.5.4 enumerated every `{a,b}` group
+// inside a QUOTED word as if it were brace expansion, then discarded the result: K groups cost 2^K, so an
+// agent's `node -e 'console.log([{x:0,y:1},…].length)'` with 30 groups grew the engine to 40 GB before the
+// answer came back (reported as issue #10; upstream rubash#4519, fixed by PR #4523 in v1.5.8). The display
+// is asserted with `printf` so the case needs no interpreter on PATH; the deadline is what separates the
+// fixed engine (~200 ms for this size) from the exponential one (tens of seconds at K=24).
+{
+  const groups = (k) => Array.from({ length: k }, (_, i) => `{x:${i},y:${i + 1}}`).join(",");
+  const single = shell("quoted-brace-groups", `printf '%s\\n' '${groups(24)}'`, undefined, { timeout: 5000 });
+  assert.equal(single.status, 0, `a single-quoted word with 24 brace groups runs to completion (${single.stderr})`);
+  assert.equal(single.stdout, groups(24), "a single-quoted word keeps every brace group literal");
+  const double = shell("quoted-brace-groups-double", `printf '%s\\n' "${groups(24)}"`, undefined, { timeout: 5000 });
+  assert.equal(double.status, 0, `a double-quoted word with 24 brace groups runs to completion (${double.stderr})`);
+  assert.equal(double.stdout, groups(24), "a double-quoted word keeps every brace group literal");
+  const unquoted = shell("unquoted-brace-groups", "printf '%s ' a{b,c}{d,e}", undefined, { timeout: 5000 });
+  assert.equal(unquoted.stdout, "abd abe acd ace", "an unquoted brace group still expands");
+  pass("quoted brace groups stay literal and are not enumerated exponentially (rubash v1.5.8)");
+}
 
 try {
   rmSync(FIXTURE, { recursive: true, force: true });

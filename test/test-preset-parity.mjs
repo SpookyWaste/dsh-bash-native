@@ -74,6 +74,10 @@ const ENABLED_BASH_ROWS = {
  * and the model-facing plugin-manager tools are disabled in a session that has no profile context. Each
  * reads a root service or path the preset's mount context already sees, and both are the host's rows —
  * neither the shell surface nor anything this bundle provides.
+ *
+ * `ptc.patch.yml` at the same version was re-reviewed on 2026-12-23: upstream now ships `skill-filesystem`
+ * without the `customSkillDirs` expression and `tool-plugin-manager` with a literal `disabled: true`, so
+ * the ptc composition carries no `!!js` node outside the shell surface this bundle replaces.
  */
 const REVIEWED_SHIPPED_EXPRESSIONS = {
   "bash-native": new Map([
@@ -84,13 +88,7 @@ const REVIEWED_SHIPPED_EXPRESSIONS = {
     ["tool-plugin-manager.disabled", "!ctx.get('profileContext')"],
   ]),
   "bash-native-minimal": new Map(),
-  "bash-native-ptc": new Map([
-    [
-      "skill-filesystem.config.customSkillDirs[0]",
-      "process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:path').dirname(process.getBuiltinModule('node:module').createRequire(baseUrl).resolve('@deepseek-ai/dsh-agent-preset/package.json')), 'skills')",
-    ],
-    ["tool-plugin-manager.disabled", "!ctx.get('profileContext')"],
-  ]),
+  "bash-native-ptc": new Map(),
 };
 
 /** A JSON form that ignores mapping key order, which YAML makes no promise about. */

@@ -122,7 +122,7 @@ After a restart, set **Native Bash (Windows)** as the default preset under **Set
     </tr>
     <tr>
       <td><b>DSH</b></td>
-      <td><code>&gt;=0.1.7-rc.2 &lt;0.4.0-0</code> (0.2.0-rc.2 – 0.3.0-rc.3 tested)</td>
+      <td><code>&gt;=0.1.7-rc.2 &lt;0.4.0-0</code> (0.2.0-rc.2 – 0.3.0-rc.4 tested)</td>
     </tr>
     <tr>
       <td><b>Visible-terminal component</b></td>
@@ -138,10 +138,11 @@ See [CHANGELOG.en.md](CHANGELOG.en.md) for the full change history.
 - **0.4.0**: adds the `Native Bash (Windows, PTC)` preset, which follows the installed `ptc` composition — every tool is reached from a `run_code` program through the generated SDK, with `bash` still on the bundled engine. The DSH window widens to `>=0.1.7-rc.2 <0.4.0-0` (measured on 0.3.0-alpha.1).
 - **0.4.1–0.4.3**: the terminal component becomes the visible sidebar stack (agent terminals can be watched, taken over and handed back; the sidebar's new terminal defaults to native bash, off by default with four `mode` values), and the Windows desktop `workspace-write` ConPTY runner fix ships in the same component; it also fixes the `subprocess` / `terminalController` load ordering (HMR and plugin toggles no longer report a missing dependency, `auto` no longer permanently falls back to `legacy` on DSH 0.3.0-rc.2 because the controller was not active yet, and the sidebar shell profile recovers after a controller reload); engine patch 154-006 stops the Windows console from repainting a long command's prompt once per keystroke.
 - **0.4.4**: the Windows toolchain drops `locate` and `updatedb` and their packaged binaries. Both are rarely useful in workspace-scoped tasks, and the packaged `updatedb.exe` is easily flagged as a trojan; `find` and `xargs` stay.
+- **0.4.5**: the engine moves to `rubash` 1.5.8. `158-001`, `158-005` and `158-006` were re-cut for v1.5.8 (a clippy borrow cleanup, the `public_accessors.rs` split, and the completion list added to the raw console's repaint path). Windows repairs arriving with 1.5.8: `/dev/tty` returns ENXIO instead of hanging a read when there is no controlling terminal, backslashes in Windows paths stay literal, `BASH_SOURCE` keeps its full path, externals in deep directories spawn through a junction alias, fifo open semantics follow GNU, `$(<file)` is dequoted, herestrings get quote removal, and a round of per-command performance work. The two prompt sentences the plugin injects were shortened and changed so harness tools no longer use POSIX paths.
 
 ## ⚙️ Engine
 
-The engine is **rubash** ([`unixwin/rubash`](https://github.com/unixwin/rubash), a bash-5.3-compatible shell written in Rust, its greatness speaks for itself). This repository builds it from source, applies six patches (`154-001`–`154-006`) at the commit pinned in `engine.lock.json`, and ships the result as `engine/win32-x64/rubash.exe` (about 16 MB).
+The engine is **rubash** ([`unixwin/rubash`](https://github.com/unixwin/rubash), a bash-5.3-compatible shell written in Rust, its greatness speaks for itself, currently pinned at v1.5.8). This repository builds it from source, applies six patches (`158-001`–`158-006`) at the commit pinned in `engine.lock.json`, and ships the result as `engine/win32-x64/rubash.exe` (about 16 MB).
 
 > Compatible with the **MSYS `uname -s` identity** (`MSYS_NT-…`), so scripts that branch on MSYS keep working; concurrency, cancellation and job semantics are the engine's own and depend on no MSYS runtime.
 
@@ -159,28 +160,28 @@ The engine is **rubash** ([`unixwin/rubash`](https://github.com/unixwin/rubash),
   </thead>
   <tbody>
     <tr>
-      <td><code>154-001-cd-into-virtual-roots-with-a-real-directory</code></td>
-      <td>A <code>cd</code> into a virtual root that has <b>a real directory behind it</b> (<code>/tmp</code>) now moves the <b>session cwd</b> as well (1.5.4 keeps cwd in session state, not in the process): the bridge used to rewrite <code>PWD</code> and stop, so <code>pwd</code> reported the new directory while relative operands and child processes stayed in the old one. <code>PWD</code>, <code>pwd -P</code> and <code>DIRSTACK</code> still show <code>/tmp</code>; <code>/usr</code>, <code>/etc</code> and <code>/bin</code> have no directory to move to and <code>/</code> names no single one, so those four keep the logical-only behaviour.</td>
+      <td><code>158-001-cd-into-virtual-roots-with-a-real-directory</code></td>
+      <td>A <code>cd</code> into a virtual root that has <b>a real directory behind it</b> (<code>/tmp</code>) now moves the <b>session cwd</b> as well (1.5.8 keeps cwd in session state, not in the process): the bridge used to rewrite <code>PWD</code> and stop, so <code>pwd</code> reported the new directory while relative operands and child processes stayed in the old one. <code>PWD</code>, <code>pwd -P</code> and <code>DIRSTACK</code> still show <code>/tmp</code>; <code>/usr</code>, <code>/etc</code> and <code>/bin</code> have no directory to move to and <code>/</code> names no single one, so those four keep the logical-only behaviour.</td>
     </tr>
     <tr>
-      <td><code>154-002-default-a-unset-locale-family-to-utf-8-on-windows</code></td>
-      <td>With no <code>LC_ALL</code>/<code>LC_CTYPE</code>/<code>LANG</code> set, Windows defaults to UTF-8 character semantics: <code>${#中文}</code> is 2, <code>[[:alpha:]]</code> matches CJK, and <code>${v:0:2}</code> slices two characters. 1.5.4 reads an empty locale family as the C locale (bytes); this restores the 1.4.3 default. An explicit <code>LC_ALL=C</code> still means bytes.</td>
+      <td><code>158-002-default-a-unset-locale-family-to-utf-8-on-windows</code></td>
+      <td>With no <code>LC_ALL</code>/<code>LC_CTYPE</code>/<code>LANG</code> set, Windows defaults to UTF-8 character semantics: <code>${#中文}</code> is 2, <code>[[:alpha:]]</code> matches CJK, and <code>${v:0:2}</code> slices two characters. 1.5.8 reads an empty locale family as the C locale (bytes); this restores the 1.4.3 default. An explicit <code>LC_ALL=C</code> still means bytes.</td>
     </tr>
     <tr>
-      <td><code>154-003-identity-tools-answer-without-a-path-program</code></td>
-      <td><code>uname</code>/<code>arch</code> answer from the engine process even when no program of that name resolves (the MSYS persona): 1.5.4 gates its in-process emulations on PATH resolution and otherwise defers to a spawn that is bound to fail. The resolvable side is unchanged — a same-named script on <code>PATH</code> still runs.</td>
+      <td><code>158-003-identity-tools-answer-without-a-path-program</code></td>
+      <td><code>uname</code>/<code>arch</code> answer from the engine process even when no program of that name resolves (the MSYS persona): 1.5.8 gates its in-process emulations on PATH resolution and otherwise defers to a spawn that is bound to fail. The resolvable side is unchanged — a same-named script on <code>PATH</code> still runs.</td>
     </tr>
     <tr>
-      <td><code>154-004-command-lookup-names-the-real-file</code></td>
-      <td><code>command -v</code>/<code>type -P</code> answers keep the real file name: 1.5.4 trims the probed <code>.exe</code> to mimic Git Bash's display, but this deployment's <code>PATH</code> holds only <code>&lt;name&gt;.exe</code>, so the trimmed path is not a file and idioms such as <code>cp "$(command -v grep)" x</code> fail.</td>
+      <td><code>158-004-command-lookup-names-the-real-file</code></td>
+      <td><code>command -v</code>/<code>type -P</code> answers keep the real file name: 1.5.8 trims the probed <code>.exe</code> to mimic Git Bash's display, but this deployment's <code>PATH</code> holds only <code>&lt;name&gt;.exe</code>, so the trimmed path is not a file and idioms such as <code>cp "$(command -v grep)" x</code> fail.</td>
     </tr>
     <tr>
-      <td><code>154-005-diagnostics-name-the-reader-not-the-install-path</code></td>
-      <td>Diagnostics lead with the <b>reader name</b>: 1.5.4 consults <code>$0</code> first, and this plugin spawns the engine by absolute path, so every failed command started with the install path; this patch gives the reader name <code>-c</code> writes into <code>__RUBASH_SCRIPT_NAME</code> (the explicit name operand, or <code>bash</code>) precedence again, back to <code>bash: line 1:</code>.</td>
+      <td><code>158-005-diagnostics-name-the-reader-not-the-install-path</code></td>
+      <td>Diagnostics lead with the <b>reader name</b>: 1.5.8 consults <code>$0</code> first, and this plugin spawns the engine by absolute path, so every failed command started with the install path; this patch gives the reader name <code>-c</code> writes into <code>__RUBASH_SCRIPT_NAME</code> (the explicit name operand, or <code>bash</code>) precedence again, back to <code>bash: line 1:</code>.</td>
     </tr>
     <tr>
-      <td><code>154-006-conpty-long-line-redraw</code></td>
-      <td>After a command passed the window width, the Windows console's raw line editor used only <code>\r</code> to return to the start of the line; because the console wraps a long line into several rows, <code>\r</code> returns only to the start of the <i>current</i> wrapped row, so every later keystroke appended the prompt and buffer again (the command itself still ran once). This patch tracks the window width and the previous cursor row, moves back to the edit line's first row, clears the old frame and writes the new one, so a long command is no longer shown repeatedly.</td>
+      <td><code>158-006-conpty-long-line-redraw</code></td>
+      <td>After a command passed the window width, the Windows console's raw line editor used only <code>\r</code> to return to the start of the line; because the console wraps a long line into several rows, <code>\r</code> returns only to the start of the <i>current</i> wrapped row, so every later keystroke appended the prompt and buffer again (the command itself still ran once). This patch tracks the window width and the previous cursor row, moves back to the edit line's first row, clears the old frame and writes the new one, so a long command is no longer shown repeatedly; after a TAB-completion match list is written below the edit line, the edit line restarts on the current row.</td>
     </tr>
   </tbody>
 </table>

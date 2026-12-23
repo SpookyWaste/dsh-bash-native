@@ -136,8 +136,21 @@ function windowsSpellings(directory) {
   assert.match(quoted.stdout, /rc=0/, "a quoted backslash path resolves");
   const forward = run('cat C:/Windows/System32/drivers/etc/hosts > /dev/null; echo "rc=$?"');
   assert.match(forward.stdout, /rc=0/, "the forward-slash spelling resolves to the same file");
+  // rubash 1.5.8 (#4433, refs #2919) is a bounded, deliberate deviation from GNU: in an unquoted word a
+  // backslash before a Windows path-segment byte (ASCII letter, digit, `.`, `_`) stays literal, so an
+  // unquoted `C:\…` path resolves where GNU strips the backslashes. Escapes before bytes the shell
+  // reads keep GNU semantics, and the quoting forms are untouched — both are pinned here so the
+  // deviation cannot widen unnoticed.
   const unquoted = run('cat C:\\Windows\\System32\\drivers\\etc\\hosts > /dev/null 2>&1; echo "rc=$?"');
-  assert.match(unquoted.stdout, /rc=1/, "an unquoted backslash path is eaten by bash's escaping, which is why the sentence says to quote it");
+  assert.match(unquoted.stdout, /rc=0/, "an unquoted backslash path keeps its backslashes on this engine (a bounded deviation from GNU)");
+  const escapes = run("printf '%s|' a\\b a\\$b a\\\\b a\\ b; printf '%s' $'a\\b'");
+  assert.equal(
+    escapes.stdout,
+    "a\\b|a$b|a\\b|a b|a\b",
+    "escapes before shell-meaningful bytes keep GNU semantics, and only path-segment bytes stay literal",
+  );
+  const quotedForms = run("printf '%s|' 'a\\b' \"a\\b\"; printf '%s' \"$(echo a\\b)\"");
+  assert.equal(quotedForms.stdout, "a\\b|a\\b|a\\b", "the quoted forms and command substitution are untouched by the deviation");
   pass("the contract's variable and Windows-path sentence holds on the real engine");
 }
 
