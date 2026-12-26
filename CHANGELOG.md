@@ -1,6 +1,6 @@
 # Changelog
 
-> 0.4.0 及之后版本的变更记录见主 [README](README.md) 的 Changelog 一节。
+> 0.4.6 及之后版本的变更记录见主 [README](README.md) 的 Changelog 一节。
 
 ## 0.3.x
 
@@ -17,3 +17,10 @@
 - **0.3.7**：引擎升级到 `rubash` 1.5.1——三笔补丁按新 pin 重切为 `151-001`–`151-003`，新增 `151-004` 让 `command -v` 的答案保留可执行文件后缀、`151-005` 让诊断重新以读者名（`bash`/`-c` 的名字操作数）打头，而不是引擎安装路径.
 - **0.3.8**：引擎升级到 `rubash` 1.5.2——两天的收尾回归波（76 个提交、48 个 GNU 差分 issue）。五笔补丁保留.
 - **0.3.9**：引擎升级到 `rubash` 1.5.4——1.5.3 与 1.5.4 两轮。五笔补丁零重切，只换前缀。同时把 `rm` 的「末尾分隔符必须是目录」规则补进工具链（brush 时代 `0017` 的等价物），`rm -r file/` 不再随卷而异。
+
+## 0.4.x
+
+- **0.4.0**：新增 `Native Bash (Windows, PTC)` 预设——跟随本机安装的 `ptc` 组合，工具全部从 `run_code` 程序里经生成的 SDK 调用，`bash` 仍跑在随包引擎上；DSH 兼容窗口扩到 `>=0.1.7-rc.2 <0.4.0-0`（0.3.0-alpha.1 实测）
+- **0.4.1–0.4.3**：终端组件升级为侧栏可见栈（agent 终端可旁观、接管、交还；侧栏新建终端默认原生 bash，默认关闭，四种 `mode`），并把 Windows 桌面 `workspace-write` 下的 ConPTY runner 兼容修复合并进同一组件；同时修复 `subprocess` / `terminalController` 的加载时序（HMR / 插件页开关不再误报缺失，DSH 0.3.0-rc.2 上 `auto` 不再因 controller 尚未激活而永久落到 `legacy`，侧栏 shell 配置在 controller 重载后自动恢复）；引擎补丁 154-006 修复 Windows 控制台长命令逐键重复打印 prompt 的问题。
+- **0.4.4**：Windows 工具链移除 `locate` 与 `updatedb` 及对应随包二进制。它们在以工作区为中心的任务中很少用到，且随包的 `updatedb.exe` 易被判为木马；`find`、`xargs` 保留。
+- **0.4.5**：引擎升级到 `rubash` 1.5.8。`158-001`、`158-005`、`158-006` 按 v1.5.8 重切（clippy 借用清理、`public_accessors.rs` 拆分、补全列表加入 raw 控制台的重绘路径）。随 1.5.8 带来的 Windows 修复：`/dev/tty` 无控制终端时返回 ENXIO 而不再挂起读取、Windows 路径里的反斜杠保持字面、`BASH_SOURCE` 保留完整路径、深目录下经 junction 别名启动外部程序、fifo 打开语义按 GNU 处理、`$(<file)` 去引号、herestring 引号移除，以及一轮每命令性能优化。精简并修改了插件注入的两句提示词，避免harness 工具也使用 POSIX 路径。

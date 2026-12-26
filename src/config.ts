@@ -99,7 +99,12 @@ if (inheritedBudgets === undefined) {
   )
 }
 
-/** Validated configuration schema: the inherited bash budgets plus this executor's switches. */
+/**
+ * Validated configuration schema: the inherited bash budgets plus this executor's switches.
+ *
+ * `Schema.dict` is typed as an unkeyed schema map, so TypeScript cannot infer the six inherited budget
+ * fields from the spread; the runtime object still carries them exactly as `dsh-bash-local` defines them.
+ */
 export const Config = Schema.object({
   ...inheritedBudgets,
   bashPath: Schema.string().default(''),
@@ -113,4 +118,4 @@ export const Config = Schema.object({
   denialSignatureAdditions: Schema.array(Schema.string()).default(['os error 5']),
   shellEnvOverrides: Schema.dict(Schema.string()).default({}),
   verifyArtifacts: Schema.union(['stamped', 'always']).default('stamped'),
-})
+}) as unknown as Schema<BashNativeConfig>

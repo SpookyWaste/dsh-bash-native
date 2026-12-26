@@ -10,6 +10,8 @@
  * @module dsh-bash-native/toolchain
  */
 
+import { PROMPT_COMMAND_MARKER } from './prompt-marker.js'
+
 /** The filesystem questions this module asks, injected so probing stays pure. */
 export interface ToolchainFs {
   /** @param path - candidate path. @returns whether it is an existing regular file. */
@@ -261,7 +263,8 @@ export function defaultRcFile(env: Record<string, string | undefined>, toolsDir:
 }
 
 /**
- * The startup file's contents, which is only the environment a PTY session could not otherwise inherit.
+ * The startup file's contents, which is the environment a PTY session could not otherwise inherit plus
+ * the prompt marker the Windows readiness tap reads.
  *
  * A PTY session spawns the engine directly and therefore never passes through the executor's `resolve()`, so
  * without this file the persistent shell would see no toolchain and `find`, `grep` and `timeout` would
@@ -269,6 +272,10 @@ export function defaultRcFile(env: Record<string, string | undefined>, toolsDir:
  * single-quoted so a path containing `$`, a quote or a backslash cannot be interpreted, and the inherited
  * `PATH` is double-quoted so it expands; adjacent quoted strings concatenate, which is what puts the
  * platform's separator between them.
+ *
+ * The final line appends a private OSC sequence to `PROMPT_COMMAND` before every primary prompt. The
+ * visible terminal's Windows readiness tap consumes it; shells that ignore `PROMPT_COMMAND` simply never
+ * emit it, and every terminal emulator discards the sequence.
  * @param dirs - the directories to prepend, in priority order; empty entries are ignored.
  * @param delimiter - the platform's `PATH` separator.
  * @returns the file's text, ending with exactly one newline.
@@ -280,5 +287,6 @@ export function rcFileContents(dirs: readonly string[], delimiter: string): stri
     const quoted = `'${prefix.replaceAll("'", `'\\''`)}'`
     lines.push(`export PATH=${quoted}"${delimiter}$PATH"`)
   }
+  lines.push(PROMPT_COMMAND_MARKER)
   return `${lines.join('\n')}\n`
 }

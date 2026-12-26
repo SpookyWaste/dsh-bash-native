@@ -17,7 +17,7 @@
 [![Listed on dsh-plugin.org](https://dsh-plugin.org/badges/listed.svg)](https://dsh-plugin.org/zh/plugins/spookywaste/dsh-bash-native)
 [![npm downloads](https://img.shields.io/npm/dm/dsh-bash-native.svg)](https://www.npmjs.com/package/dsh-bash-native)
 [![npm](https://img.shields.io/npm/v/dsh-bash-native?logo=npm&logoColor=white)](https://www.npmjs.com/package/dsh-bash-native)
-[![DSH](https://img.shields.io/badge/DSH-0.2.1%20--%200.3.x-blue)](https://github.com/deepseek-ai/deepseek-harness)
+[![DSH](https://img.shields.io/badge/DSH-0.2.1%20--%200.4.x-blue)](https://github.com/deepseek-ai/deepseek-harness)
 [![Powered by rubash](https://img.shields.io/badge/powered%20by-rubash-64CEF7)](https://github.com/unixwin/rubash)
 
 **中文** &nbsp;·&nbsp; [**English**](README.en.md)
@@ -122,7 +122,7 @@ https://github.com/SpookyWaste/dsh-bash-native
     </tr>
     <tr>
       <td><b>DSH</b></td>
-      <td><code>&gt;=0.1.7-rc.2 &lt;0.4.0-0</code>（0.2.0-rc.2 – 0.3.0-rc.4 实测）</td>
+      <td><code>&gt;=0.1.7-rc.2 &lt;0.5.0-0</code>（0.2.0-rc.2 – 0.4.0-alpha.2 实测）</td>
     </tr>
     <tr>
       <td><b>可见终端组件</b></td>
@@ -135,10 +135,9 @@ https://github.com/SpookyWaste/dsh-bash-native
 
 完整更改历史见 [CHANGELOG.md](CHANGELOG.md)。
 
-- **0.4.0**：新增 `Native Bash (Windows, PTC)` 预设——跟随本机安装的 `ptc` 组合，工具全部从 `run_code` 程序里经生成的 SDK 调用，`bash` 仍跑在随包引擎上；DSH 兼容窗口扩到 `>=0.1.7-rc.2 <0.4.0-0`（0.3.0-alpha.1 实测）
-- **0.4.1–0.4.3**：终端组件升级为侧栏可见栈（agent 终端可旁观、接管、交还；侧栏新建终端默认原生 bash，默认关闭，四种 `mode`），并把 Windows 桌面 `workspace-write` 下的 ConPTY runner 兼容修复合并进同一组件；同时修复 `subprocess` / `terminalController` 的加载时序（HMR / 插件页开关不再误报缺失，DSH 0.3.0-rc.2 上 `auto` 不再因 controller 尚未激活而永久落到 `legacy`，侧栏 shell 配置在 controller 重载后自动恢复）；引擎补丁 154-006 修复 Windows 控制台长命令逐键重复打印 prompt 的问题。
-- **0.4.4**：Windows 工具链移除 `locate` 与 `updatedb` 及对应随包二进制。它们在以工作区为中心的任务中很少用到，且随包的 `updatedb.exe` 易被判为木马；`find`、`xargs` 保留。
-- **0.4.5**：引擎升级到 `rubash` 1.5.8。`158-001`、`158-005`、`158-006` 按 v1.5.8 重切（clippy 借用清理、`public_accessors.rs` 拆分、补全列表加入 raw 控制台的重绘路径）。随 1.5.8 带来的 Windows 修复：`/dev/tty` 无控制终端时返回 ENXIO 而不再挂起读取、Windows 路径里的反斜杠保持字面、`BASH_SOURCE` 保留完整路径、深目录下经 junction 别名启动外部程序、fifo 打开语义按 GNU 处理、`$(<file)` 去引号、herestring 引号移除，以及一轮每命令性能优化。精简并修改了插件注入的两句提示词，避免harness 工具也使用 POSIX 路径。
+- **0.4.6**：可见终端组件在 Windows 上按本插件 shell 的提示符标记判断就绪，SSH 等前台程序运行期间的 `terminal_send` 不再在 300 ms 静默后误以 `stdin_read` 返回空结果，而是等 harness 的 `idleSilenceMs`（默认 3 秒）并带回这段输出；未显示标记的终端保持原行为。DSH 兼容窗口扩到 `>=0.1.7-rc.2 <0.5.0-0`，`@deepseek-ai/schemastery` 对齐 0.4 的依赖树，测试夹具补上 0.4 新增的 sessionData、workingDirectory 与原生工具注册表。
+- **0.4.7**：终端组件把执行器所需的 `sandbox`、`sandboxPolicy`、`systemPrompt` 一并声明为依赖，等它们激活后才挂载执行器并读取 shell；修复 DSH 0.4.0-alpha.1（Cordis 4.2.2）下启用该组件时报 `executor did not register a shell`，以及 `terminal_*` 工具在早期激活阶段尚未就绪的问题。
+- **0.4.8**：可见终端组件在首次提示符出现前也按提示符标记等待，`terminal_open` / `terminal_send` 不再在 shell 启动尚未完成时提前返回空结果；提示符状态改按 Agent 终端对象绑定，修复 Windows ConPTY 下 provider pid 相同（常为 0）时多个终端共享就绪状态的问题。
 
 ## ⚙️ 引擎
 

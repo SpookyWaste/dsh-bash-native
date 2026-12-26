@@ -66,6 +66,21 @@ const LocalJobRegistry = jobsModule.default;
 const ToolBash = toolBashModule;
 const ToolJobs = toolJobsModule;
 
+// The session-data provider and native tool registry are DSH 0.4 additions. Older harness lines do not
+// ship them and their SystemPrompt and ToolRuntime do not inject the services the provider supplies.
+let PersistedSessionDataService = null;
+let ToolRegistryNative = null;
+try {
+  PersistedSessionDataService = (await import("@deepseek-ai/dsh-session-data-persisted")).default;
+} catch (_absentSessionData) {
+  // The optional provider is absent on the older line this package still supports.
+}
+try {
+  ToolRegistryNative = await import("@deepseek-ai/dsh-tool-registry-native");
+} catch (_absentToolRegistry) {
+  // ToolRuntime on the older line registers and resolves native tools without a separate registry.
+}
+
 let passed = 0;
 function pass(name) {
   passed += 1;
@@ -82,6 +97,18 @@ if (!("ready" in packaged)) {
 
 const settle = (ms = 400) => new Promise((resolve) => setTimeout(resolve, ms));
 
+/** Minimal working-directory service: these tool calls carry no agent, so `ensure` is never reached. */
+const WorkingDirectory = {
+  name: "test-working-directory",
+  apply(scoped) {
+    scoped.provide("workingDirectory", {
+      ensure: async () => WORKSPACE,
+      get: () => WORKSPACE,
+      host: () => undefined,
+    });
+  },
+};
+
 /**
  * Compose the shipped chain plus this executor.
  *
@@ -90,11 +117,14 @@ const settle = (ms = 400) => new Promise((resolve) => setTimeout(resolve, ms));
  */
 async function compose({ confine = false } = {}) {
   const ctx = new Context();
+  if (PersistedSessionDataService !== null) ctx.plugin(PersistedSessionDataService);
+  ctx.plugin(SessionProjectionRegistry);
+  ctx.plugin(WorkingDirectory);
   ctx.plugin(ToolRuntime);
+  if (ToolRegistryNative !== null) ctx.plugin(ToolRegistryNative);
   ctx.plugin(SystemPrompt);
   ctx.plugin(LocalSubprocessRuntime);
   ctx.plugin(LocalSandboxProvider, { workspaceRoot: WORKSPACE });
-  ctx.plugin(SessionProjectionRegistry);
   ctx.plugin(SandboxPolicy, { mode: "workspace-write", workspaceRoot: WORKSPACE });
   ctx.plugin(ShellEnv);
   ctx.plugin(LocalJobRegistry);
@@ -111,13 +141,26 @@ async function compose({ confine = false } = {}) {
 /** One tool call, the way the runtime dispatches it. */
 const caller = (ctx) => {
   let counter = 0;
-  return (name, args) => ctx.tools.execute({
-    callId: `spec-${++counter}`,
-    name,
-    arguments: args,
-    signal: new AbortController().signal,
-  });
+  const batched = typeof ctx.tools.getAll === "function";
+  return async (name, args) => {
+    if (!batched) {
+      return ctx.tools.execute({
+        callId: `spec-${++counter}`,
+        name,
+        arguments: args,
+        signal: new AbortController().signal,
+      });
+    }
+    const batch = await ctx.tools.execute({
+      calls: [{ type: "tool-call", id: `spec-${++counter}`, name, arguments: JSON.stringify(args) }],
+      signal: new AbortController().signal,
+    });
+    return batch.results[0]?.result;
+  };
 };
+
+/** Tool schemas exposed by either ToolRuntime generation. */
+const toolSchemas = (ctx) => (typeof ctx.tools.getAll === "function" ? ctx.tools.getAll() : (ctx.tools.schemas() ?? []));
 
 /** The text a tool result renders to the model. */
 const text = (result) => (result?.content ?? []).map((block) => block.text ?? "").join("");
@@ -136,7 +179,7 @@ const bash = (run, command, extra = {}) => run("bash", { command, description: "
 {
   const ctx = await compose();
   const run = caller(ctx);
-  assert.equal((ctx.tools.schemas() ?? []).some((schema) => schema.name === "bash"), true, "the bash tool is registered");
+  assert.equal(toolSchemas(ctx).some((schema) => schema.name === "bash"), true, "the bash tool is registered");
   assert.equal(text(await bash(run, "echo hi")).trim(), "hi");
   await bash(run, "x=1");
   assert.equal(text(await bash(run, 'echo "${x:-unset}"')).trim(), "unset", "each call is a fresh shell");
@@ -153,7 +196,7 @@ const bash = (run, command, extra = {}) => run("bash", { command, description: "
   const started = text(await bash(run, "sleep 1; echo late", { run_in_background: true }));
   const jobs = ctx.jobs.list();
   assert.equal(jobs.length, 1, "exactly one job is registered");
-  assert.match(started, /bash-\d+/, "the tool reports the job id it registered");
+  assert.match(started, /bash-[0-9a-f]+/, "the tool reports the job id it registered");
   assert.equal(jobs[0].id.includes("bash-"), true, "the registry uses the bash job ids");
   assert.equal(jobs[0].status, "running", "the job is running in the registry");
   assert.equal(jobs[0].kind, "bash", "the registry records the producer kind the tool registered");
@@ -184,7 +227,7 @@ const bash = (run, command, extra = {}) => run("bash", { command, description: "
   const ctx = await compose();
   const run = caller(ctx);
   const answer = text(await bash(run, "sleep 2; echo promoted", { timeoutMs: 500 }));
-  assert.match(answer, /bash-\d+/, `the timeout returns a job id rather than killing the command: ${answer}`);
+  assert.match(answer, /bash-[0-9a-f]+/, `the timeout returns a job id rather than killing the command: ${answer}`);
   const job = ctx.jobs.list()[0];
   assert.notEqual(job, undefined, "the promoted command is a registry job");
   assert.equal(job.status, "running", "it kept running after the foreground wait expired");
@@ -214,7 +257,7 @@ const bash = (run, command, extra = {}) => run("bash", { command, description: "
   const plain = await compose({ confine: false });
   const confined = await compose({ confine: true });
   const fields = (ctx) => {
-    const schema = (ctx.tools.schemas() ?? []).find((entry) => entry.name === "bash");
+    const schema = toolSchemas(ctx).find((entry) => entry.name === "bash");
     assert.notEqual(schema, undefined, "the bash schema is projected");
     return Object.keys(schema.parameters?.properties ?? {});
   };

@@ -82,29 +82,10 @@ export interface BashNativeFields {
 }
 /** The complete validated configuration: inherited execution budgets plus this executor's switches. */
 export type BashNativeConfig = LocalBashConfig & BashNativeFields;
-/** Validated configuration schema: the inherited bash budgets plus this executor's switches. */
-export declare const Config: Schema<Schemastery.ObjectS<NoInfer<{
-    bashPath: Schema<string, string, "defined">;
-    bundledEngineDir: Schema<string, string, "defined">;
-    confine: Schema<boolean, boolean, "defined">;
-    requireEngineOnLoad: Schema<boolean, boolean, "defined">;
-    promptSection: Schema<boolean, boolean, "defined">;
-    promptDetail: Schema<"full" | "minimal", "full" | "minimal", "defined">;
-    toolsDir: Schema<string, string, "defined">;
-    rcFile: Schema<string, string, "defined">;
-    denialSignatureAdditions: Schema<string[], string[], "defined">;
-    shellEnvOverrides: Schema<import("@deepseek-ai/cosmokit").Dict<string, string>, import("@deepseek-ai/cosmokit").Dict<string, string>, "defined">;
-    verifyArtifacts: Schema<"always" | "stamped", "always" | "stamped", "defined">;
-}>>, Schemastery.ObjectT<NoInfer<{
-    bashPath: Schema<string, string, "defined">;
-    bundledEngineDir: Schema<string, string, "defined">;
-    confine: Schema<boolean, boolean, "defined">;
-    requireEngineOnLoad: Schema<boolean, boolean, "defined">;
-    promptSection: Schema<boolean, boolean, "defined">;
-    promptDetail: Schema<"full" | "minimal", "full" | "minimal", "defined">;
-    toolsDir: Schema<string, string, "defined">;
-    rcFile: Schema<string, string, "defined">;
-    denialSignatureAdditions: Schema<string[], string[], "defined">;
-    shellEnvOverrides: Schema<import("@deepseek-ai/cosmokit").Dict<string, string>, import("@deepseek-ai/cosmokit").Dict<string, string>, "defined">;
-    verifyArtifacts: Schema<"always" | "stamped", "always" | "stamped", "defined">;
-}>>, "plain">;
+/**
+ * Validated configuration schema: the inherited bash budgets plus this executor's switches.
+ *
+ * `Schema.dict` is typed as an unkeyed schema map, so TypeScript cannot infer the six inherited budget
+ * fields from the spread; the runtime object still carries them exactly as `dsh-bash-local` defines them.
+ */
+export declare const Config: Schema<BashNativeConfig>;

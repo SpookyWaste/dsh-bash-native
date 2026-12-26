@@ -22,6 +22,11 @@
  * The desktop bridge is installed only while this component is on, and only rewrites terminal spawns
  * that name the Windows ACL runner. One-shot `bash` calls go through `spawn()` and are never touched.
  *
+ * In `visible` mode on Windows, the component also taps terminal output for the private prompt marker
+ * the generated interactive startup file appends to `PROMPT_COMMAND`, and decorates the terminal
+ * controller's Agent terminals so the panel's readiness check follows that marker instead of the
+ * Windows provider's pseudo foreground group; see `terminal-readiness.ts`.
+ *
  * The component is deliberately not a preset: a preset's rows belong to the realm its own group
  * declares, and the registry exposes no way to amend a registered definition. A separately switchable
  * component has to be a composition of its own — and it is mutually exclusive with the harness's own
@@ -31,12 +36,17 @@
  */
 import type { Context } from '@deepseek-ai/cordis';
 import Schema from '@deepseek-ai/schemastery';
+import { type TerminalControllerLike } from './terminal-readiness.js';
 /** Plugin name, as the Loader tree and its diagnostics show it. */
 export declare const name = "bash-native-terminal";
 /**
  * The bridge installs on the subprocess service at activation, and a Loader reload can mount this entry
  * while the service's provider is still reactivating; declaring the dependency makes the component wait
  * for the active provider instead of reading a transient `undefined` and failing startup.
+ *
+ * The executor this component mounts requires the sandbox, sandbox policy and system prompt services.
+ * Waiting for them here keeps an early activation from mounting the executor while one of its services
+ * is still pending, then reading a shell the executor has not registered yet.
  */
 export declare const inject: string[];
 /** The modes `mode` accepts. */
@@ -76,7 +86,7 @@ export interface EngineShell {
     readonly args: readonly string[];
 }
 /** The controller slice this component reads and, when allowed, configures. */
-export interface ControllerLike {
+export interface ControllerLike extends TerminalControllerLike {
     /** Schemastery-resolved controller configuration; `shell` is the default profile. */
     config: {
         shell?: {

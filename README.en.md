@@ -17,7 +17,7 @@
 [![Listed on dsh-plugin.org](https://dsh-plugin.org/badges/listed.svg)](https://dsh-plugin.org/zh/plugins/spookywaste/dsh-bash-native)
 [![npm downloads](https://img.shields.io/npm/dm/dsh-bash-native.svg)](https://www.npmjs.com/package/dsh-bash-native)
 [![npm](https://img.shields.io/npm/v/dsh-bash-native?logo=npm&logoColor=white)](https://www.npmjs.com/package/dsh-bash-native)
-[![DSH](https://img.shields.io/badge/DSH-0.2.1%20--%200.3.x-blue)](https://github.com/deepseek-ai/deepseek-harness)
+[![DSH](https://img.shields.io/badge/DSH-0.2.1%20--%200.4.x-blue)](https://github.com/deepseek-ai/deepseek-harness)
 [![Powered by rubash](https://img.shields.io/badge/powered%20by-rubash-64CEF7)](https://github.com/unixwin/rubash)
 
 [**中文**](README.md) &nbsp;·&nbsp; **English**
@@ -122,7 +122,7 @@ After a restart, set **Native Bash (Windows)** as the default preset under **Set
     </tr>
     <tr>
       <td><b>DSH</b></td>
-      <td><code>&gt;=0.1.7-rc.2 &lt;0.4.0-0</code> (0.2.0-rc.2 – 0.3.0-rc.4 tested)</td>
+      <td><code>&gt;=0.1.7-rc.2 &lt;0.5.0-0</code> (0.2.0-rc.2 – 0.4.0-alpha.2 tested)</td>
     </tr>
     <tr>
       <td><b>Visible-terminal component</b></td>
@@ -135,10 +135,9 @@ After a restart, set **Native Bash (Windows)** as the default preset under **Set
 
 See [CHANGELOG.en.md](CHANGELOG.en.md) for the full change history.
 
-- **0.4.0**: adds the `Native Bash (Windows, PTC)` preset, which follows the installed `ptc` composition — every tool is reached from a `run_code` program through the generated SDK, with `bash` still on the bundled engine. The DSH window widens to `>=0.1.7-rc.2 <0.4.0-0` (measured on 0.3.0-alpha.1).
-- **0.4.1–0.4.3**: the terminal component becomes the visible sidebar stack (agent terminals can be watched, taken over and handed back; the sidebar's new terminal defaults to native bash, off by default with four `mode` values), and the Windows desktop `workspace-write` ConPTY runner fix ships in the same component; it also fixes the `subprocess` / `terminalController` load ordering (HMR and plugin toggles no longer report a missing dependency, `auto` no longer permanently falls back to `legacy` on DSH 0.3.0-rc.2 because the controller was not active yet, and the sidebar shell profile recovers after a controller reload); engine patch 154-006 stops the Windows console from repainting a long command's prompt once per keystroke.
-- **0.4.4**: the Windows toolchain drops `locate` and `updatedb` and their packaged binaries. Both are rarely useful in workspace-scoped tasks, and the packaged `updatedb.exe` is easily flagged as a trojan; `find` and `xargs` stay.
-- **0.4.5**: the engine moves to `rubash` 1.5.8. `158-001`, `158-005` and `158-006` were re-cut for v1.5.8 (a clippy borrow cleanup, the `public_accessors.rs` split, and the completion list added to the raw console's repaint path). Windows repairs arriving with 1.5.8: `/dev/tty` returns ENXIO instead of hanging a read when there is no controlling terminal, backslashes in Windows paths stay literal, `BASH_SOURCE` keeps its full path, externals in deep directories spawn through a junction alias, fifo open semantics follow GNU, `$(<file)` is dequoted, herestrings get quote removal, and a round of per-command performance work. The two prompt sentences the plugin injects were shortened and changed so harness tools no longer use POSIX paths.
+- **0.4.6**: the visible terminal component on Windows now follows this plugin shell's prompt marker for readiness: while a foreground program such as SSH runs, `terminal_send` no longer returns an empty `stdin_read` result after 300 ms of quiet but waits for the harness's `idleSilenceMs` (3 s by default) and returns that output; terminals that do not show the marker keep the previous behavior. The DSH window widens to `>=0.1.7-rc.2 <0.5.0-0`, `@deepseek-ai/schemastery` follows the 0.4 dependency line, and the test fixtures add the 0.4 sessionData, workingDirectory, and native tool registry.
+- **0.4.7**: the terminal component now declares the executor's `sandbox`, `sandboxPolicy` and `systemPrompt` services as dependencies and waits for them before mounting the executor and reading the shell; this fixes the `executor did not register a shell` failure when the component is enabled on DSH 0.4.0-alpha.1 (Cordis 4.2.2), and the `terminal_*` tools being unavailable during early activation.
+- **0.4.8**: the visible terminal component now waits for the prompt marker before the first prompt too, so `terminal_open` and `terminal_send` no longer return an empty early result while the shell is still starting; prompt state is now bound to the Agent-terminal object, fixing shared readiness when Windows ConPTY terminals report the same provider pid (often 0).
 
 ## ⚙️ Engine
 

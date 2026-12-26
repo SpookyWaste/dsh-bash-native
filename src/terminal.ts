@@ -22,6 +22,11 @@
  * The desktop bridge is installed only while this component is on, and only rewrites terminal spawns
  * that name the Windows ACL runner. One-shot `bash` calls go through `spawn()` and are never touched.
  *
+ * In `visible` mode on Windows, the component also taps terminal output for the private prompt marker
+ * the generated interactive startup file appends to `PROMPT_COMMAND`, and decorates the terminal
+ * controller's Agent terminals so the panel's readiness check follows that marker instead of the
+ * Windows provider's pseudo foreground group; see `terminal-readiness.ts`.
+ *
  * The component is deliberately not a preset: a preset's rows belong to the realm its own group
  * declares, and the registry exposes no way to amend a registered definition. A separately switchable
  * component has to be a composition of its own — and it is mutually exclusive with the harness's own
@@ -35,6 +40,7 @@ import Schema from '@deepseek-ai/schemastery'
 import { SELF_ENTRY } from './entries.js'
 import { installDesktopPtyBridge } from './desktop-pty.js'
 import { hasHostPackage, importHostPlugin, importPluginUrl, type HostPluginModule } from './host-packages.js'
+import { installTerminalPromptTap, wrapTerminalController, type TerminalControllerLike } from './terminal-readiness.js'
 
 /** Plugin name, as the Loader tree and its diagnostics show it. */
 export const name = 'bash-native-terminal'
@@ -43,8 +49,12 @@ export const name = 'bash-native-terminal'
  * The bridge installs on the subprocess service at activation, and a Loader reload can mount this entry
  * while the service's provider is still reactivating; declaring the dependency makes the component wait
  * for the active provider instead of reading a transient `undefined` and failing startup.
+ *
+ * The executor this component mounts requires the sandbox, sandbox policy and system prompt services.
+ * Waiting for them here keeps an early activation from mounting the executor while one of its services
+ * is still pending, then reading a shell the executor has not registered yet.
  */
-export const inject = ['subprocess']
+export const inject = ['subprocess', 'sandbox', 'sandboxPolicy', 'systemPrompt']
 
 /** The sidebar stack's harness packages; all three come from the host installation. */
 const PANEL_PACKAGE = '@deepseek-ai/dsh-terminal-panel'
@@ -127,7 +137,7 @@ export interface EngineShell {
 }
 
 /** The controller slice this component reads and, when allowed, configures. */
-export interface ControllerLike {
+export interface ControllerLike extends TerminalControllerLike {
   /** Schemastery-resolved controller configuration; `shell` is the default profile. */
   config: { shell?: { path: string; name: string; args: string[] } | undefined }
 }
@@ -270,7 +280,7 @@ export function configureSidebarShell(controller: ControllerLike, engine: Engine
   if (config.shell !== undefined) {
     return { applied: false, reason: 'the terminal controller already configures a shell', dispose: () => undefined }
   }
-  const shell = { path: engine.path, name: SHELL_NAME, args: [...engine.args] }
+  const shell = sidebarShellProfile(engine)
   try {
     config.shell = shell
   } catch (error) {
@@ -283,6 +293,15 @@ export function configureSidebarShell(controller: ControllerLike, engine: Engine
       if (config.shell !== undefined && sameShell(config.shell, shell)) config.shell = undefined
     },
   }
+}
+
+/**
+ * The controller shell profile that points the sidebar at this bundle's engine.
+ * @param engine - the engine path and interactive argv.
+ * @returns the profile, including the display name.
+ */
+function sidebarShellProfile(engine: EngineShell): { path: string; name: string; args: string[] } {
+  return { path: engine.path, name: SHELL_NAME, args: [...engine.args] }
 }
 
 /**
@@ -304,6 +323,38 @@ const SHELL_PROFILE_PLUGIN = {
       return
     }
     scoped.logger.info(`dsh-bash-native: leaving the terminal controller shell unchanged (${sidebar.reason})`)
+  },
+}
+
+/**
+ * The child that waits for the terminal controller and installs prompt-marker readiness.
+ *
+ * The marker is mandatory from the first prompt while the controller resolves this bundle's shell profile,
+ * because that profile's startup file emits it. A controller with another shell keeps the harness fallback
+ * until a marker is actually seen. The parent mounts this beside the panel backend so the wrapper follows
+ * the controller's activation and is removed with this component.
+ */
+const TERMINAL_READINESS_PLUGIN = {
+  name: 'bash-native-terminal-readiness',
+  inject: ['terminalController'],
+  apply(scoped: Context, engine: EngineShell): void {
+    if (process.platform !== 'win32') return
+    const controller = scoped.get('terminalController') as ControllerLike | undefined
+    if (controller === undefined) return
+    const expected = sidebarShellProfile(engine)
+    const wrapped = wrapTerminalController(controller, {
+      requirePrompt: () => {
+        const current = controller.config?.shell
+        // The startup file emits the marker only when the interactive argv selects it.
+        return current !== undefined && sameShell(current, expected) && expected.args.includes('--rcfile')
+      },
+    })
+    if (!wrapped.active) {
+      scoped.logger.warn(`dsh-bash-native: Windows terminal prompt readiness is unavailable (${wrapped.reason})`)
+      return
+    }
+    scoped.effect(() => () => wrapped.dispose(), 'dsh-bash-native: Windows terminal prompt readiness')
+    scoped.logger.info('dsh-bash-native: Windows terminal readiness follows the shell prompt marker')
   },
 }
 
@@ -429,6 +480,13 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
       mounted.push(await mountChild(ctx, shellScope, { name: SELF_ENTRY, config: EXECUTOR_CONFIG }))
       const engine = readEngineShell(shellScope)
       if (mode === 'visible') {
+        if (process.platform === 'win32') {
+          const tap = installTerminalPromptTap(ctx)
+          if (tap.active) cleanup.push(() => tap.dispose())
+          else ctx.logger.warn(
+            `dsh-bash-native: the Windows terminal prompt tap is inactive (${tap.reason}); terminal sends keep the harness readiness`,
+          )
+        }
         if (config.sidebarShell) {
           // The child waits for terminalController, so a controller that is still activating at this point
           // is not treated as absent. The controller's default shell profile is what the sidebar's
@@ -438,8 +496,13 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
           mounted.push({ dispose: () => profile.dispose() })
         }
         const terminalsScope = shellScope.isolate('terminals', TERMINALS_SCOPE)
+        mounted.push(...await mountChildren(ctx, terminalsScope, [{ name: REGISTRY_PACKAGE }]))
+        // The wrapper waits for the controller and follows its reloads; it must be in place before the
+        // panel's backend opens an Agent terminal, because a send reads the decorated handle once.
+        const readiness = terminalsScope.plugin(TERMINAL_READINESS_PLUGIN, engine)
+        await readiness
+        mounted.push({ dispose: () => readiness.dispose() })
         mounted.push(...await mountChildren(ctx, terminalsScope, [
-          { name: REGISTRY_PACKAGE },
           { name: PANEL_PACKAGE, config: { preferredShells: [], readUserTerminals: config.readUserTerminals } },
           { name: TOOL_PACKAGE, config: { enableRunInBackground: config.runInBackground } },
         ]))

@@ -41,6 +41,8 @@
 
 **桌面版 `workspace-write` 修复。** 桌面版把 Windows ACL runner 作为 `DeepSeek Harness.exe`（GUI 子系统）启动；ConPTY 不会给 GUI 子系统进程 std 句柄，runner 在 `GetStdHandle` 处失败关闭（exit 127），shell 从未启动，于是 `terminal_open` 报 `PTY shell exited during startup` / `The terminal shell exited during startup`。这正好解释了三个现象：`workspace-write` 必现、`danger-full-access` 正常、官方 Persistent terminals 同样中招。开启本组件且 `desktopPtyCompat: true` 时，只有 argv 是 ACL runner 的 `spawnTerminal` 会改走桌面自带的 console `node.exe` 桥，由桥把 ConPTY 句柄交给同一个 Electron runner；ACL 和 sandbox policy 不变。单次 `bash` 走 `spawn` + 管道，完全不碰；非 runner 的终端启动原样透传。组件关闭时桥不加载，普通终端调用不受影响。
 
+**Windows 上的就绪判断。** Windows 的 subprocess provider 观察不到 POSIX 前台进程组：前台组恒等于 shell 自己的 pid，stdin 等待探测恒为 false，所以 harness 的侧栏终端后端在输入后只等 300 ms 静默就把仍在运行的程序当成“shell 回到提示符”，SSH 远程命令的输出稍晚到达时不在 `terminal_send` 结果里。插件生成的交互式 rc 文件让每次提示符前追加一个私有 OSC 标记；`visible` 模式在 Windows 上按 Agent 终端对象分别记录标记与输入边界：写输入清除就绪，标记出现恢复就绪。控制器 `shell` 指向本插件引擎且交互参数带 `--rcfile` 时，启动也等第一个标记，`terminal_open` 不会在 shell 尚未打印提示符前就返回；控制器配置了自己的 `shell`、看不到标记的终端保持 harness 行为，多个共享同一 provider pid 的终端也互不影响。这样本地 shell 提示符仍按 300 ms 判定，SSH 等前台程序运行期间改按 harness 的 `idleSilenceMs`（默认 3 秒）静默结算并返回这段输出（`inferred_idle`）；某个远程命令连续 3 秒以上没有任何输出时，其结果仍应按 harness 的说明用 `terminal_read` 补读。
+
 **和官方持久终端的关系。** 两者的六个 `terminal_*` 名字相同，`visible`/`legacy` 不能与 `@deepseek-ai/dsh-experimental-terminal-bundle` 同时开启。如果只想修官方 bundle 的桌面启动问题，把本组件的 `mode` 设为 `compat` 再打开即可；它不注册工具，所以不会冲突（在 profile 补丁里把该行的 `config` 设为 `{ mode: compat }`；patch 会整段替换该行 config）。
 
 **组件配置**（写在本组件那一行的 `config` 里；`mode` 之外的默认值通常不用动）：
